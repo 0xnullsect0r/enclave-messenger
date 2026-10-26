@@ -11,3 +11,4 @@ crates/enclave-crypto/proofs/
 /foundation.key
 *.key.gpg
 /ops/compose/foundation-secret/
+__pycache__/
