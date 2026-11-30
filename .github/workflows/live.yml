@@ -170,15 +170,16 @@ jobs:
           work=$WORK
           sudo apt-get install -y --no-install-recommends tor >/dev/null
           # The package starts its own service on the default port; ours,
-          # with our flags, is the one the bench rides.
+          # with our flags, is the one the bench rides. Stopping the service
+          # races its restart, so ours stays off 9050 altogether.
           sudo systemctl disable --now tor >/dev/null 2>&1 || true
           mkdir -p "$work/ctor-data"
-          tor --SocksPort "127.0.0.1:9050 IsolateDestAddr" --DataDirectory "$work/ctor-data" \
+          tor --SocksPort "127.0.0.1:19050 IsolateDestAddr" --DataDirectory "$work/ctor-data" \
             > "$work/ctor.log" 2>&1 &
           for _ in $(seq 300); do grep -q 'Bootstrapped 100%' "$work/ctor.log" && break; sleep 1; done
           grep -q 'Bootstrapped 100%' "$work/ctor.log" || { cat "$work/ctor.log"; exit 1; }
           python3 ci/onion/carrier-bench.py target/release/enclave-tord-tor "$work/tor-ctor" "$HOST" \
-            --rounds 30 --socks 127.0.0.1:9050 --out onion-ctor-bench.json
+            --rounds 30 --socks 127.0.0.1:19050 --out onion-ctor-bench.json
           { echo '### The onion route over live Tor (a system C-tor)'; echo '```json'; cat onion-ctor-bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: The same server behind its front, over the direct fast route
         run: |

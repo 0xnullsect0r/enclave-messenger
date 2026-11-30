@@ -1,0 +1,33 @@
+[package]
+name = "enclave-review"
+description = "The App Review account: a demo account a reviewer's device links to through a signed-in page, with Sam, a contact who answers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+enclave-core = { path = "../enclave-core" }
+enclave-crypto = { path = "../enclave-crypto" }
+enclave-federation = { path = "../enclave-federation" }
+enclave-net = { path = "../enclave-net" }
+enclave-proto = { path = "../enclave-proto" }
+enclave-rpc = { path = "../enclave-rpc" }
+enclave-service = { path = "../enclave-service" }
+enclave-store = { path = "../enclave-store" }
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "macros", "sync", "time", "signal"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "form"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["server", "service", "http1", "tokio"] }
+serde = { version = "1", features = ["derive"] }
+
+[[bin]]
+name = "enclave-review"
+path = "src/main.rs"

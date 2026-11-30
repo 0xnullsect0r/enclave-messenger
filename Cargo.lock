@@ -30,8 +30,6 @@ dependencies = [
 [[package]]
 name = "accesskit_android"
 version = "0.7.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e27dedd5e1932e1f52fedcde681bc2ae4213df53bad5b295103aa36b1d0ffb6"
 dependencies = [
  "accesskit",
  "accesskit_consumer",

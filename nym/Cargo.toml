@@ -30,6 +30,7 @@ nym-gateway-requests = { path = "../third_party/nym-gateway-requests" }
 nym-credential-storage = { path = "../third_party/nym-credential-storage" }
 libsqlite3-sys = { path = "../third_party/libsqlite3-sys-030" }
 i-slint-backend-android-activity = { path = "../third_party/i-slint-backend-android-activity" }
+accesskit_android = { path = "../third_party/accesskit_android" }
 rav1d = { path = "../third_party/rav1d" }
 candle-core = { path = "../third_party/candle-core" }
 

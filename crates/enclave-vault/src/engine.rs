@@ -31,6 +31,9 @@ const SCREEN_SECURITY: &str = "screen-security";
 
 /// Foreground tick (docs/09-transport.md §9.4).
 const TICK: Duration = Duration::from_secs(3);
+/// The primary's answer when the new device pressed Cancel first.
+const CANCELLED_THERE: &str =
+    "The new device stopped linking, so nothing was added. Start again on both devices.";
 /// Sync rounds between looks at the mixnet tickets (about 5 minutes).
 const TICKET_UPKEEP_ROUNDS: u64 = 100;
 /// After a failed start of the mixnet client, wait this long to try again.
@@ -382,6 +385,9 @@ struct Engine {
     build_check: String,
     /// This device, while it is being linked to an existing account.
     joining: Option<enclave_core::LinkingDevice>,
+    /// Linking was asked for but the server couldn't be reached yet (Tor
+    /// still starting): the clock tries again until it can, or Cancel.
+    join_waiting: bool,
     join_code: String,
     join_words: String,
     busy: bool,
@@ -1317,6 +1323,7 @@ pub async fn run_with(
         update: None,
         build_check: String::new(),
         joining: None,
+        join_waiting: false,
         join_code: String::new(),
         join_words: String::new(),
         busy: false,
@@ -1499,6 +1506,9 @@ pub async fn run_with(
                     e.load_media().await;
                 } else if e.joining.is_some() {
                     e.poll_join().await;
+                    e.push();
+                } else if e.join_waiting {
+                    e.start_join().await;
                     e.push();
                 }
             }
@@ -3379,25 +3389,7 @@ impl Engine {
                 // The code comes from the server, over Tor: seconds, said so.
                 self.status = "Getting a link code from your server…".into();
                 self.push();
-                match enclave_core::LinkingDevice::start(
-                    self.options(None),
-                    Arc::clone(&self.transport),
-                    self.server,
-                )
-                .await
-                {
-                    Ok(l) => {
-                        self.join_code = l.code();
-                        self.joining = Some(l);
-                        self.status = "Waiting for your other device…".into();
-                    }
-                    Err(CoreError::Net(_)) => {
-                        self.status =
-                            "Couldn't reach the server. Check your connection and try again."
-                                .into();
-                    }
-                    Err(_) => self.status = "Couldn't start linking. Try again.".into(),
-                }
+                self.start_join().await;
             }
             Cmd::RevealWords(on) => self.reveal_words = on,
             Cmd::CodeWordsEnglish(on) => self.code_words_english = on,
@@ -3645,10 +3637,18 @@ impl Engine {
                 self.busy = false;
             }
             Cmd::CancelJoin => {
-                self.joining = None;
+                let joining = self.joining.take();
+                self.join_waiting = false;
                 self.join_code.clear();
                 self.join_words.clear();
                 self.status.clear();
+                self.push();
+                // Tell the other device, or a pick of the words there would
+                // still list this device's keys (thrown away now) on the
+                // account. Bounded: a dead network mustn't hold the vault.
+                if let Some(l) = joining {
+                    let _ = tokio::time::timeout(Duration::from_secs(30), l.cancel()).await;
+                }
             }
             Cmd::Check(id) => {
                 if let (Some(root), Some(c)) = (self.root_of(&id), self.client.as_mut()) {
@@ -4161,6 +4161,9 @@ impl Engine {
                             self.link_status =
                                 "You can link up to 4 devices. Remove one first.".into()
                         }
+                        Err(CoreError::Link(enclave_core::LinkError::Cancelled)) => {
+                            self.link_status = CANCELLED_THERE.into()
+                        }
                         Err(_) => self.link_status =
                             "That code didn't work. Check that the new device is still showing it."
                                 .into(),
@@ -4176,6 +4179,9 @@ impl Engine {
                         Err(CoreError::Crypto) => {
                             "Those words don't match, so nothing was linked. If you didn't start this, someone may be trying to get into your account.".into()
                         }
+                        Err(CoreError::Link(enclave_core::LinkError::Cancelled)) => {
+                            CANCELLED_THERE.into()
+                        }
                         Err(_) => "Linking didn't finish. Try again from the new device.".into(),
                     };
                     self.busy = false;
@@ -4187,6 +4193,34 @@ impl Engine {
             | Cmd::SendViewOnce(..)
             | Cmd::OpenFile(..)
             | Cmd::SendGif(..) => {}
+        }
+    }
+
+    /// Ask the server for a link code. Unreachable (Tor still starting
+    /// after a fresh open): keep the spinner and let the clock try again,
+    /// instead of an error the person has to answer by tapping again.
+    async fn start_join(&mut self) {
+        match enclave_core::LinkingDevice::start(
+            self.options(None),
+            Arc::clone(&self.transport),
+            self.server,
+        )
+        .await
+        {
+            Ok(l) => {
+                self.join_waiting = false;
+                self.join_code = l.code();
+                self.joining = Some(l);
+                self.status = "Waiting for your other device…".into();
+            }
+            Err(CoreError::Net(_)) => {
+                self.join_waiting = true;
+                self.status = "Still connecting to your server. On a new device this can take a minute…".into();
+            }
+            Err(_) => {
+                self.join_waiting = false;
+                self.status = "Couldn't start linking. Try again.".into();
+            }
         }
     }
 

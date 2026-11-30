@@ -56,6 +56,9 @@ const AD_LINK: &str = "enclave/v1/wire/ad-link";
 const U_OFFER: u8 = 1;
 const U_ANSWER: u8 = 2;
 const U_PACKAGE: u8 = 3;
+/// The new device gave up (its Cancel): the primary must not link it.
+const U_CANCEL: u8 = 4;
+const CANCEL_BODY: &[u8] = b"cancel";
 
 /// What a link code carries.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -185,6 +188,16 @@ fn package_key(key: &[u8; 64]) -> SealKey {
 /// (RT-28).
 fn offer_key(secret: &[u8; 32]) -> SealKey {
     seal::derive_key(secret, b"offer", L_KEYS)
+}
+
+/// Whether the new device wrote its cancel among `records` (sealed under
+/// the link secret, so the server can't write one).
+fn cancelled(records: &[Vec<u8>], code: &LinkCode) -> bool {
+    records.iter().any(|p| {
+        p.first() == Some(&U_CANCEL)
+            && seal::open(&offer_key(&code.secret), AD_LINK.as_bytes(), &p[1..])
+                .is_ok_and(|b| b.as_slice() == CANCEL_BODY)
+    })
 }
 
 async fn write(
@@ -369,6 +382,28 @@ impl LinkingDevice {
             (Some(k), None) => LinkProgress::Words(words(k)),
             _ => LinkProgress::Waiting,
         })
+    }
+
+    /// Give up (the person's Cancel): tell the primary through the mailbox,
+    /// so a later pick of the words there links nothing. Without it the
+    /// primary would publish this device's keys, already thrown away here,
+    /// as one of the account's devices.
+    pub async fn cancel(mut self) -> Result<()> {
+        let now = self.rpc.now();
+        let sealed = seal::seal(
+            &offer_key(&self.code.secret),
+            AD_LINK.as_bytes(),
+            CANCEL_BODY,
+            &mut self.rng,
+        )?;
+        write(
+            &mut self.rpc,
+            &self.code,
+            &[&[U_CANCEL][..], &sealed].concat(),
+            now,
+            &mut self.rng,
+        )
+        .await
     }
 
     /// Install the account and connect to every contact.
@@ -577,6 +612,13 @@ impl LinkOffer {
     pub fn is_for(&self, link: &str) -> bool {
         LinkCode::from_link(link.trim()).is_ok_and(|c| c.to_link() == self.code.to_link())
     }
+
+    /// Which of [`Self::choices`] is right. Only for a primary nobody
+    /// watches (`enclave-review`), which links whoever brings it a code
+    /// past its own sign-in: a person's app always asks them.
+    pub fn right_choice(&self) -> usize {
+        self.correct
+    }
 }
 
 /// A device of this account.
@@ -635,8 +677,11 @@ impl Client {
         let code = LinkCode::from_link(link)?;
         let now = self.now();
         let mut cursor = 0;
-        let offer = read(&mut self.rpc, &code, &mut cursor, now, &mut self.rng)
-            .await?
+        let records = read(&mut self.rpc, &code, &mut cursor, now, &mut self.rng).await?;
+        if cancelled(&records, &code) {
+            return Err(LinkError::Cancelled.into());
+        }
+        let offer = records
             .into_iter()
             .find(|p| p.first() == Some(&U_OFFER))
             .ok_or(CoreError::NotFound)?;
@@ -698,6 +743,14 @@ impl Client {
             return Err(CoreError::Crypto);
         }
         let now = self.now();
+        // The person may have cancelled on the new device while this one
+        // showed the words: then its keys are gone, and listing them would
+        // leave a device nobody holds on the account.
+        let mut cursor = 0;
+        let records = read(&mut self.rpc, &offer.code, &mut cursor, now, &mut self.rng).await?;
+        if cancelled(&records, &offer.code) {
+            return Err(LinkError::Cancelled.into());
+        }
         // New manifest with the device.
         let entry = offer.entry.clone();
         let signed = self

@@ -189,5 +189,6 @@ tor-dirmgr = { path = "third_party/tor-dirmgr" }
 ptrs = { path = "third_party/ptrs" }
 classic-mceliece-rust = { path = "third_party/classic-mceliece-rust" }
 i-slint-backend-android-activity = { path = "third_party/i-slint-backend-android-activity" }
+accesskit_android = { path = "third_party/accesskit_android" }
 rav1d = { path = "third_party/rav1d" }
 candle-core = { path = "third_party/candle-core" }

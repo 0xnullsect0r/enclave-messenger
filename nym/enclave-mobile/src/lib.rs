@@ -205,7 +205,7 @@ fn tor_variables() {
 #[unsafe(no_mangle)]
 fn android_main(app: slint::android::AndroidApp) {
     stderr_to_logcat();
-    enclave_platform::phone::android::attach_activity();
+    enclave_platform::phone::android::attach_activity(app.activity_as_ptr());
     let profile = app
         .internal_data_path()
         .unwrap_or_else(|| PathBuf::from("/data/local/tmp"))

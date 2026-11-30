@@ -73,6 +73,10 @@ pub enum LinkError {
     /// used where an invite was expected.
     #[error("this code is part of getting an account back; use it only there")]
     RecoveryCode,
+    /// The new device stopped linking (its Cancel) before the primary
+    /// finished: nothing was added to the account.
+    #[error("the new device stopped linking; start again on both devices")]
+    Cancelled,
 }
 
 /// Everything needed to start a conversation with someone.

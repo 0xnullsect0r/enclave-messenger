@@ -1,7 +1,7 @@
 //! Android: the JavaVM, the app's activity and its background service, and
 //! calls into them (`phone::android`, the keystore).
 //!
-//! The activity comes from the context android-activity sets up
+//! The activity comes from android-activity's `AndroidApp`
 //! ([`attach_activity`], from the app's `android_main`); the service hands
 //! itself over when it starts the vault without a window
 //! ([`attach_service`]). Window things (pickers, the camera) need the
@@ -18,13 +18,19 @@ static ACTIVITY: Mutex<Option<GlobalRef>> = Mutex::new(None);
 static ACTIVITY_ID: Mutex<Option<i32>> = Mutex::new(None);
 static SERVICE: Mutex<Option<GlobalRef>> = Mutex::new(None);
 
-/// Take the activity from android-activity's context (call from
-/// `android_main`, where it is set up; again for each new activity).
-pub fn attach_activity() {
+/// Take the activity `activity` (`AndroidApp::activity_as_ptr`; call from
+/// `android_main`, again for each new activity). Not the context
+/// android-activity sets up: since 0.6 that is the `Application`, which
+/// has none of the activity's methods, so every call into Java (the
+/// camera, the keystore, the pickers, the helpers) failed with
+/// `NoSuchMethodError`.
+pub fn attach_activity(activity: *mut std::ffi::c_void) {
+    if activity.is_null() {
+        return;
+    }
     let c = ndk_context::android_context();
     // SAFETY: android-activity sets the context to the process's JavaVM
-    // and the activity before `android_main` runs; the VM lives as long as
-    // the process.
+    // before `android_main` runs; the VM lives as long as the process.
     let Ok(vm) = (unsafe { JavaVM::from_raw(c.vm().cast()) }) else {
         return;
     };
@@ -32,9 +38,10 @@ pub fn attach_activity() {
     let Ok(env) = vm.attach_current_thread_permanently() else {
         return;
     };
-    // SAFETY: as above: the context is a valid global reference to the
-    // activity for as long as the activity lives.
-    let obj = unsafe { JObject::from_raw(c.context().cast()) };
+    // SAFETY: `activity_as_ptr` is a valid reference to the Java activity
+    // for as long as the `AndroidApp` lives; a global reference of our own
+    // is taken from it below and the borrowed one is never deleted.
+    let obj = unsafe { JObject::from_raw(activity.cast()) };
     let mut env = env;
     let id = env
         .call_static_method(
