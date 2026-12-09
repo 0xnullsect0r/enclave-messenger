@@ -429,6 +429,12 @@ fn sticker_pixels(hue: u8) -> Vec<u8> {
     px
 }
 
+/// [`view::apply`] with nothing sent to a vault: nothing shows as waiting.
+fn apply(ui: &AppWindow, s: &Snapshot) {
+    let ledger = std::sync::Arc::new(std::sync::Mutex::new(view::Ledger::default()));
+    view::apply(ui, s, &ledger);
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     let out = PathBuf::from(
         std::env::args()
@@ -502,16 +508,16 @@ fn main() -> Result<(), slint::PlatformError> {
                     .into(),
             ..Default::default()
         };
-        view::apply(&ui, &joining);
+        apply(&ui, &joining);
         shot("01-welcome-server-phone", phone);
         ui.set_screen(Screen::Join);
         ui.set_status_line("Waiting for your other device…".into());
         shot("18-join-code-phone", phone);
         joining.join_words = "harbor ivory kettle".into();
-        view::apply(&ui, &joining);
+        apply(&ui, &joining);
         ui.set_status_line("Waiting for you to pick them there…".into());
         shot("18-join-words-phone", phone);
-        view::apply(&ui, &Snapshot::default());
+        apply(&ui, &Snapshot::default());
         ui.set_screen(Screen::Locked);
         ui.set_unlock_error("That passphrase doesn't open this profile.".into());
         shot("25-locked-phone", phone);
@@ -522,7 +528,7 @@ fn main() -> Result<(), slint::PlatformError> {
             can_join: true,
             ..Default::default()
         };
-        view::apply(&ui, &fresh);
+        apply(&ui, &fresh);
         ui.set_screen(Screen::Name);
         ui.set_name_input("Robin".into());
         shot("02-name", phone);
@@ -540,10 +546,10 @@ fn main() -> Result<(), slint::PlatformError> {
         empty.requests.clear();
         empty.current = None;
         empty.messages.clear();
-        view::apply(&ui, &empty);
+        apply(&ui, &empty);
         shot("04-home-empty", desktop);
 
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         shot("05-conversation", desktop);
         shot("05-conversation-phone", phone);
         // Before a call: the private route, or direct with a warning.
@@ -567,16 +573,16 @@ fn main() -> Result<(), slint::PlatformError> {
             name: "Ben Okafor".into(),
             ..Default::default()
         };
-        view::apply(&ui, &call);
+        apply(&ui, &call);
         shot("60-call-ringing-phone", phone);
         call.call.direct_asked = true;
-        view::apply(&ui, &call);
+        apply(&ui, &call);
         shot("60-call-ringing-direct-phone", phone);
         call.call.direct_asked = false;
         call.call.state = 4;
         call.call.words = "harbor velvet".into();
         call.call.connected_at = 1;
-        view::apply(&ui, &call);
+        apply(&ui, &call);
         ui.set_call_elapsed(182);
         shot("61-call-on", desktop);
         shot("61-call-on-phone", phone);
@@ -585,35 +591,35 @@ fn main() -> Result<(), slint::PlatformError> {
         shot("62-call-tile", desktop);
         shot("62-call-tile-phone", phone);
         ui.set_call_small(false);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
 
         // The mixnet unreachable for a minute: the backup route offered.
         let mut offline = empty.clone();
         offline.route = 1;
-        view::apply(&ui, &offline);
+        apply(&ui, &offline);
         shot("26-backup-route-phone", phone);
         offline.route = 2;
-        view::apply(&ui, &offline);
+        apply(&ui, &offline);
         shot("26-on-backup-route-phone", phone);
         // Tor blocked: bridges offered.
         offline.route = 0;
         offline.tor_blocked = true;
-        view::apply(&ui, &offline);
+        apply(&ui, &offline);
         shot("27-tor-blocked-phone", phone);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         // The message-speed choice, its lane carrying, and Tor still
         // connecting under it (RFC 0011).
         let mut speed = data.clone();
         speed.fast_route = 1;
         speed.fast_lane = 1;
         speed.tor_state = 3;
-        view::apply(&ui, &speed);
+        apply(&ui, &speed);
         ui.set_sheet(Sheet::Settings);
         ui.set_settings_scroll(-700.);
         shot("63-message-speed-phone", phone);
         ui.set_settings_scroll(0.);
         ui.set_sheet(Sheet::None);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
 
         // A picture from Sam, with its preview (as mediad would send it).
         let mut pic = data.clone();
@@ -632,7 +638,7 @@ fn main() -> Result<(), slint::PlatformError> {
             image: true,
             ..Default::default()
         });
-        view::apply(&ui, &pic);
+        apply(&ui, &pic);
         let (w, h) = (480u32, 320u32);
         let mut px = Vec::with_capacity((w * h * 4) as usize);
         for y in 0..h {
@@ -685,11 +691,11 @@ fn main() -> Result<(), slint::PlatformError> {
             file: "interview-brief.pdf".into(),
             ..Default::default()
         });
-        view::apply(&ui, &pic);
+        apply(&ui, &pic);
         ui.set_sheet(Sheet::Gallery);
         shot("42-gallery-phone", phone);
         ui.set_sheet(Sheet::None);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
 
         let mut request = data.clone();
         request.current = Some(data.requests[0].clone());
@@ -701,7 +707,7 @@ fn main() -> Result<(), slint::PlatformError> {
             sender: String::new(),
             ..Default::default()
         }];
-        view::apply(&ui, &request);
+        apply(&ui, &request);
         shot("06-request", desktop);
 
         let mut pending = data.clone();
@@ -714,35 +720,35 @@ fn main() -> Result<(), slint::PlatformError> {
             sender: String::new(),
             ..Default::default()
         }];
-        view::apply(&ui, &pending);
+        apply(&ui, &pending);
         shot("07-pending", phone);
 
         let mut unverified = data.clone();
         unverified.current = Some(data.contacts[1].clone());
-        view::apply(&ui, &unverified);
+        apply(&ui, &unverified);
         ui.set_sheet(Sheet::CheckCode);
         shot("08-check-code", desktop);
         shot("08-check-code-phone", phone);
 
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         ui.set_sheet(Sheet::MyCode);
         shot("09-my-code", desktop);
         ui.set_sheet(Sheet::Add);
         ui.set_add_link("enclave:link#AAECAwQF".into());
         let mut err = data.clone();
         err.add_error = "This code links a device to your account. Only scan it from Settings → Your devices, on your own new device. No one from Enclave will ever ask you to scan one.".into();
-        view::apply(&ui, &err);
+        apply(&ui, &err);
         shot("10-add-error", desktop);
         let mut unverified_name = data.clone();
         unverified_name.add_error = "Enclave couldn't confirm that this username is genuine, so it didn't add anyone. Ask them for their invite link instead.".into();
-        view::apply(&ui, &unverified_name);
+        apply(&ui, &unverified_name);
         ui.set_add_link("@sam@enclave.example".into());
         ui.set_add_text("Hi Sam, it's Robin".into());
         shot("10-add-username-phone", phone);
         ui.set_add_link("".into());
         ui.set_add_text("".into());
         let group = group_fixture(&data);
-        view::apply(&ui, &group);
+        apply(&ui, &group);
         ui.set_sheet(Sheet::None);
         shot("14-group", desktop);
         shot("14-group-phone", phone);
@@ -764,7 +770,7 @@ fn main() -> Result<(), slint::PlatformError> {
             poll_state: 1,
             ..Default::default()
         });
-        view::apply(&ui, &poll);
+        apply(&ui, &poll);
         shot("30-poll", desktop);
         shot("30-poll-phone", phone);
         let mut pinned = group.clone();
@@ -776,7 +782,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 m.text.lines().next().unwrap_or("")
             )];
         }
-        view::apply(&ui, &pinned);
+        apply(&ui, &pinned);
         shot("36-pinned", desktop);
         shot("36-pinned-phone", phone);
         // Conversation settings, and a list with pinned, muted and archived.
@@ -796,7 +802,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let r = listed.contacts.remove(i);
             listed.contacts.insert(0, r);
         }
-        view::apply(&ui, &listed);
+        apply(&ui, &listed);
         ui.set_show_archived(true);
         shot("37-list-prefs", desktop);
         ui.set_show_archived(false);
@@ -814,9 +820,9 @@ fn main() -> Result<(), slint::PlatformError> {
         {
             r.blocked = true;
         }
-        view::apply(&ui, &blocked);
+        apply(&ui, &blocked);
         shot("39-blocked-phone", phone);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         ui.set_sheet(Sheet::Report);
         shot("43-report-phone", phone);
         ui.set_sheet(Sheet::None);
@@ -847,7 +853,7 @@ fn main() -> Result<(), slint::PlatformError> {
             ..Default::default()
         })
         .collect();
-        view::apply(&ui, &notes);
+        apply(&ui, &notes);
         shot("40-notes-phone", phone);
         let mut shared = data.clone();
         shared.messages.push(Msg {
@@ -858,7 +864,7 @@ fn main() -> Result<(), slint::PlatformError> {
             contact_name: "Tomasz Nowak".into(),
             ..Default::default()
         });
-        view::apply(&ui, &shared);
+        apply(&ui, &shared);
         shot("41-shared-contact-phone", phone);
 
         // Stickers: one in the conversation, and the picker.
@@ -882,7 +888,7 @@ fn main() -> Result<(), slint::PlatformError> {
             .as_ref()
             .map(|c| c.id.clone())
             .unwrap_or_default();
-        view::apply(&ui, &st);
+        apply(&ui, &st);
         for (i, hue) in [(0u64, 0u8), (1, 1), (2, 2), (3, 3), (4, 4)] {
             let px = sticker_pixels(hue);
             view::apply_preview(
@@ -945,12 +951,12 @@ fn main() -> Result<(), slint::PlatformError> {
             waveform: wave(5),
             ..Default::default()
         });
-        view::apply(&ui, &vn);
+        apply(&ui, &vn);
         shot("46-voice-notes-phone", phone);
         let mut ty = data.clone();
         ty.typing = true;
         ty.typing_setting = true;
-        view::apply(&ui, &ty);
+        apply(&ui, &ty);
         shot("47-typing-phone", phone);
         ui.set_sheet(Sheet::Settings);
         shot("48-typing-setting-phone", phone);
@@ -962,7 +968,7 @@ fn main() -> Result<(), slint::PlatformError> {
         shot("58-licences-phone", phone);
         ui.set_sheet(Sheet::None);
         // Changing the recovery words, and a contact who did.
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         ui.set_sheet(Sheet::ChangeWords);
         shot("49-change-words-phone", phone);
         ui.set_sheet(Sheet::None);
@@ -972,9 +978,9 @@ fn main() -> Result<(), slint::PlatformError> {
             c.verified = false;
             c.met = false;
         }
-        view::apply(&ui, &mv);
+        apply(&ui, &mv);
         shot("50-contact-moved-phone", phone);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
 
         // An animated picture: its poster with its length, then the player.
         let (cw, ch) = (240u32, 160u32);
@@ -1005,7 +1011,7 @@ fn main() -> Result<(), slint::PlatformError> {
             clip_ms: 2400,
             ..Default::default()
         });
-        view::apply(&ui, &clip);
+        apply(&ui, &clip);
         let cid = data
             .current
             .as_ref()
@@ -1035,7 +1041,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_sheet(Sheet::Player);
         shot("52-player-phone", phone);
         ui.set_sheet(Sheet::None);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         ui.set_sheet(Sheet::Poll);
         ui.set_poll_question("Where should we meet?".into());
         ui.set_poll_a("Café on Main St".into());
@@ -1056,7 +1062,7 @@ fn main() -> Result<(), slint::PlatformError> {
         members.group_votes = vec!["c3:1".into()];
         members.group_admins = 2;
         members.group_vote = "c3".into();
-        view::apply(&ui, &members);
+        apply(&ui, &members);
         ui.set_sheet(Sheet::Members);
         shot("24-members-phone", phone);
         ui.set_server_pick_for(2);
@@ -1065,17 +1071,17 @@ fn main() -> Result<(), slint::PlatformError> {
         shot("54-group-server-vote-phone", phone);
         ui.set_server_pick_for(1);
         ui.set_chosen_server("b2".into());
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         shot("55-move-server-phone", phone);
         let mut waiting = data.clone();
         waiting.joining = vec!["Book club".into()];
         waiting.current = None;
-        view::apply(&ui, &waiting);
+        apply(&ui, &waiting);
         ui.set_sheet(Sheet::None);
         ui.set_current_id("".into());
         shot("29-joining-phone", phone);
         ui.set_sheet(Sheet::None);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         ui.set_group_name("Book club".into());
         ui.set_sheet(Sheet::NewGroup);
         shot("15-new-group", desktop);
@@ -1086,39 +1092,39 @@ fn main() -> Result<(), slint::PlatformError> {
             "cedar orbit brisk".into(),
             "quartz amount lunar".into(),
         ];
-        view::apply(&ui, &linking);
+        apply(&ui, &linking);
         ui.set_sheet(Sheet::Devices);
         shot("16-devices-link", desktop);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         shot("16-devices-phone", phone);
         ui.set_confirm_remove("b2".into());
         shot("17-devices-remove-phone", phone);
         ui.set_confirm_remove("".into());
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         ui.set_sheet(Sheet::Settings);
         shot("11-privacy", desktop);
         shot("11-privacy-phone", phone);
         let mut alert = data.clone();
         alert.recovery_alert = "3 Oct 14:02".into();
         alert.current = None;
-        view::apply(&ui, &alert);
+        apply(&ui, &alert);
         ui.set_sheet(Sheet::None);
         ui.set_current_id("".into());
         shot("19-recovery-alert-phone", phone);
         let mut split = alert.clone();
         split.recovery_alert = String::new();
         split.kt_split = "enclave.example".into();
-        view::apply(&ui, &split);
+        apply(&ui, &split);
         shot("28-kt-split-phone", phone);
         let mut clock = split.clone();
         clock.kt_split = String::new();
         clock.clock_skew = "3 hours behind".into();
-        view::apply(&ui, &clock);
+        apply(&ui, &clock);
         shot("29-clock-skew-phone", phone);
         let mut linked = clock.clone();
         linked.clock_skew = String::new();
         linked.new_device = "a new device, 30 Sep 14:02".into();
-        view::apply(&ui, &linked);
+        apply(&ui, &linked);
         shot("53-new-device-phone", phone);
 
         // Recovery with friends: choosing, holding, restoring.
@@ -1149,21 +1155,21 @@ fn main() -> Result<(), slint::PlatformError> {
                 selected: false,
             },
         ];
-        view::apply(&ui, &friends);
+        apply(&ui, &friends);
         ui.set_sheet(Sheet::Friends);
         shot("32-friends-phone", phone);
         let mut holder = data.clone();
         holder.holds_share = true;
-        view::apply(&ui, &holder);
+        apply(&ui, &holder);
         ui.set_sheet(Sheet::None);
         shot("33-holds-share", desktop);
         holder.share_release = format!("enclave:share#{}", "A".repeat(2200));
         holder.share_release_words = "harbor velvet orbit".into();
-        view::apply(&ui, &holder);
+        apply(&ui, &holder);
         ui.set_sheet(Sheet::Share);
         shot("34-show-share-phone", phone);
         ui.set_sheet(Sheet::None);
-        view::apply(&ui, &Snapshot::default());
+        apply(&ui, &Snapshot::default());
         ui.set_screen(Screen::Restore);
         ui.set_restore_s1(
             "academic acid acrobat romp academic hunting clay dream luck fumes".into(),
@@ -1172,22 +1178,22 @@ fn main() -> Result<(), slint::PlatformError> {
         shot("35-restore-phone", phone);
         ui.set_restore_s1("".into());
         ui.set_restore_file("".into());
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         let mut meet = data.clone();
         meet.meet_code = "enclave:meet#AQCDAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4_QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9gYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-f4A".into();
-        view::apply(&ui, &meet);
+        apply(&ui, &meet);
         ui.set_sheet(Sheet::Meet);
         shot("20-meet-code-phone", phone);
         meet.meet_words = "harbor ivory kettle".into();
         meet.meet_name = "Sam Okafor".into();
-        view::apply(&ui, &meet);
+        apply(&ui, &meet);
         shot("20-meet-words-phone", phone);
         meet.meet_words.clear();
         meet.meet_done = "Sam Okafor".into();
-        view::apply(&ui, &meet);
+        apply(&ui, &meet);
         shot("20-meet-done-phone", phone);
         // A selected message with its actions, and the timer sheet.
-        view::apply(&ui, &data);
+        apply(&ui, &data);
         ui.set_sheet(Sheet::None);
         if let Some(m) = data.messages.iter().rev().find(|m| m.outgoing) {
             ui.set_selected_seq(m.seq.to_string().into());
@@ -1196,7 +1202,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_selected_seq("".into());
         let mut timed = data.clone();
         timed.timer = 86_400;
-        view::apply(&ui, &timed);
+        apply(&ui, &timed);
         ui.set_sheet(Sheet::Timer);
         shot("22-timer-phone", phone);
         let mut found = data.clone();
@@ -1210,14 +1216,14 @@ fn main() -> Result<(), slint::PlatformError> {
             tint: 0,
             ..Default::default()
         }];
-        view::apply(&ui, &found);
+        apply(&ui, &found);
         ui.set_sheet(Sheet::None);
         ui.set_current_id("".into());
         ui.set_search_query("café".into());
         shot("23-search-phone", phone);
         ui.set_search_query("".into());
-        view::apply(&ui, &data);
-        view::apply(&ui, &data);
+        apply(&ui, &data);
+        apply(&ui, &data);
         ui.set_sheet(Sheet::Settings);
         ui.set_sheet(Sheet::Recovery);
         shot("12-recovery", desktop);

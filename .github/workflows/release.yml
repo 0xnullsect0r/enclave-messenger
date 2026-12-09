@@ -170,6 +170,15 @@ jobs:
           debv=$(echo "$ENCLAVE_VERSION" | sed 's/-/~/')
           cargo deb -p enclave-app --no-build --no-strip --target "$TARGET" --deb-version "$debv" -o target/dist/
           cargo generate-rpm -p crates/enclave-app --target "$TARGET" -s "version = \"$debv\"" -o target/dist/
+          # cargo-packager 0.11.8 downloads AppRun with mode 0764 and copies
+          # it into the AppDir; appimagetool (continuous, since 2026-11)
+          # refuses an AppRun others can't run. Put it where cargo-packager
+          # looks first (its tools cache), executable by all.
+          tools="${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage"
+          mkdir -p "$tools"
+          curl --proto '=https' --tlsv1.2 -sSfL --retry 3 -o "$tools/AppRun-${TARGET%%-*}" \
+            "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-${TARGET%%-*}"
+          chmod 755 "$tools/AppRun-${TARGET%%-*}"
           cargo xtask packager --target "$TARGET" --formats appimage
           ls -la target/dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
