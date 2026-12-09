@@ -171,7 +171,7 @@ pub fn start(name: &str, args: Vec<String>) -> std::io::Result<Option<InProcess>
 /// shutdown is the socket's, so it reaches the helper whatever is open. On
 /// a pipe (a program's, a thread's helper) it fails harmlessly, and needn't
 /// work: there the write end closing is the helper's end.
-pub fn shut_down(fd: std::os::fd::BorrowedFd<'_>) {
+pub fn shut_down(held: &Held) {
     #[cfg(unix)]
     {
         use std::os::fd::AsRawFd;
@@ -179,11 +179,31 @@ pub fn shut_down(fd: std::os::fd::BorrowedFd<'_>) {
         // memory of ours; on one that isn't a socket it fails, which is
         // left as it is.
         unsafe {
-            let _ = libc::shutdown(fd.as_raw_fd(), libc::SHUT_RDWR);
+            let _ = libc::shutdown(held.as_raw_fd(), libc::SHUT_RDWR);
         }
     }
     #[cfg(not(unix))]
-    let _ = fd;
+    let _ = held;
+}
+
+/// A second handle on a helper's input, kept to [`shut_down`] it: a
+/// descriptor on Unix, a handle on Windows (where helpers are programs on
+/// pipes, and shutting down is closing).
+#[cfg(unix)]
+pub type Held = std::os::fd::OwnedFd;
+/// A second handle on a helper's input, kept to [`shut_down`] it.
+#[cfg(windows)]
+pub type Held = std::os::windows::io::OwnedHandle;
+
+/// A [`Held`] handle on `io` (`None` if it can't be duplicated).
+#[cfg(unix)]
+pub fn hold(io: &impl std::os::fd::AsFd) -> Option<Held> {
+    io.as_fd().try_clone_to_owned().ok()
+}
+/// A [`Held`] handle on `io` (`None` if it can't be duplicated).
+#[cfg(windows)]
+pub fn hold(io: &impl std::os::windows::io::AsHandle) -> Option<Held> {
+    io.as_handle().try_clone_to_owned().ok()
 }
 
 /// Run the registered helper `name` with `args` on a thread of its own,

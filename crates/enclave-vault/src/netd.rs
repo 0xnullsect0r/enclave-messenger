@@ -161,7 +161,7 @@ struct Link {
     reader: tokio::task::AbortHandle,
     writer: tokio::task::AbortHandle,
     /// netd's stdin, kept hold of to shut it down ([`Link::stop`]).
-    held: Option<std::os::fd::OwnedFd>,
+    held: Option<enclave_platform::process::Held>,
 }
 
 impl Link {
@@ -171,9 +171,8 @@ impl Link {
     /// (`enclave_platform::process::shut_down`).
     fn stop(&self) {
         self.alive.store(false, Ordering::SeqCst);
-        if let Some(fd) = &self.held {
-            use std::os::fd::AsFd as _;
-            enclave_platform::process::shut_down(fd.as_fd());
+        if let Some(held) = &self.held {
+            enclave_platform::process::shut_down(held);
         }
         self.reader.abort();
         self.writer.abort();
@@ -216,16 +215,15 @@ impl Link {
             Box<dyn tokio::io::AsyncWrite + Send + Unpin>,
             Box<dyn tokio::io::AsyncRead + Send + Unpin>,
             Box<dyn Send + Sync>,
-            Option<std::os::fd::OwnedFd>,
+            Option<enclave_platform::process::Held>,
         );
-        use std::os::fd::AsFd as _;
         let (mut stdin, mut stdout, child, held): Pipes =
             match enclave_platform::process::start("enclave-netd", args.clone())? {
                 // A thread of this process (Android, iOS).
                 Some(p) => {
                     let (w, r) = enclave_ipc::stdio::pipes(p);
                     // The write end kept hold of too, to shut it down.
-                    let held = w.as_fd().try_clone_to_owned().ok();
+                    let held = enclave_platform::process::hold(&w);
                     (Box::new(w), Box::new(r), Box::new(()), held)
                 }
                 None => {
@@ -244,7 +242,7 @@ impl Link {
                         .stdout
                         .take()
                         .ok_or_else(|| std::io::Error::other("no stdout"))?;
-                    let held = stdin.as_fd().try_clone_to_owned().ok();
+                    let held = enclave_platform::process::hold(&stdin);
                     (
                         Box::new(stdin),
                         Box::new(stdout),
