@@ -168,7 +168,7 @@ jobs:
         run: |
           set -euo pipefail
           work=$WORK
-          sudo apt-get install -y --no-install-recommends tor >/dev/null
+          sudo apt-get update >/dev/null && sudo apt-get install -y --no-install-recommends tor >/dev/null
           # The package starts its own service on the default port; ours,
           # with our flags, is the one the bench rides. Stopping the service
           # races its restart, so ours stays off 9050 altogether.

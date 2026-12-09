@@ -4339,6 +4339,14 @@ impl Engine {
             self.status = format!("Couldn't set up your address: {TOR_BLOCKED}");
             return;
         }
+        // The command that started this found netd silent (Tor not up) and
+        // left the mixnet to the tick, which can't run while this does.
+        // (Still connecting after the wait: the request would hold this
+        // until Tor is up, so the steps go on and say what they reach.)
+        if !matches!(self.tor_state, 3 | 4) {
+            self.netd_silent = false;
+            self.ensure_mixnet(true).await;
+        }
         let protect = !self.setup_pass.is_empty() && matches!(self.mode, Mode::Server { .. });
         let shown = std::sync::Arc::new(std::sync::Mutex::new((self.snapshot(), None)));
         let out = self.out.clone();
@@ -4601,6 +4609,10 @@ impl Engine {
         self.tor_blocked = false;
         // The new netd answers nothing until its Tor is up.
         self.netd_silent = true;
+        // Nor carries anything over the mixnet until it is told to connect:
+        // what the old one had connected is gone with it.
+        self.mixnet_up = false;
+        self.mixnet_retry_at = 0;
         true
     }
 

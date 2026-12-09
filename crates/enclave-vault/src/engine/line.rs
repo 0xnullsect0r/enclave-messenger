@@ -24,21 +24,22 @@ use enclave_ipc::Cmd;
 use enclave_net::transport::{Datagrams, Pacing, Route, ServerId, Transport};
 use enclave_net::{NetError, Result};
 use enclave_rpc::ServerKey;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 use tokio::sync::mpsc;
 
-/// The engine's commands, as many as wait for it.
-pub(super) struct Commands(Mutex<mpsc::UnboundedReceiver<Cmd>>);
+/// The engine's commands, as many as wait for it: the receiver, and those
+/// already taken off it to be looked at, in order.
+pub(super) struct Commands(Mutex<(mpsc::UnboundedReceiver<Cmd>, VecDeque<Cmd>)>);
 
 impl Commands {
     pub(super) fn new(rx: mpsc::UnboundedReceiver<Cmd>) -> Arc<Self> {
-        Arc::new(Self(Mutex::new(rx)))
+        Arc::new(Self(Mutex::new((rx, VecDeque::new()))))
     }
 
-    fn with(&self) -> std::sync::MutexGuard<'_, mpsc::UnboundedReceiver<Cmd>> {
+    fn with(&self) -> std::sync::MutexGuard<'_, (mpsc::UnboundedReceiver<Cmd>, VecDeque<Cmd>)> {
         self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -47,12 +48,24 @@ impl Commands {
     /// The next command, when one comes ([`mpsc::UnboundedReceiver::recv`],
     /// by hand: the receiver is looked at by the line between commands).
     pub(super) fn poll(&self, cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<Cmd>> {
-        self.with().poll_recv(cx)
+        let mut g = self.with();
+        if let Some(cmd) = g.1.pop_front() {
+            return std::task::Poll::Ready(Some(cmd));
+        }
+        g.0.poll_recv(cx)
     }
 
-    /// Whether a command waits for the engine.
+    /// Whether a command the window waits on waits for the engine. The
+    /// quiet ones (keystrokes, a call's microphone and camera) come all
+    /// the time in a call and don't hold the round up: it carries the
+    /// call's signalling.
     fn waiting(&self) -> bool {
-        !self.with().is_empty()
+        let mut g = self.with();
+        let (rx, seen) = &mut *g;
+        while let Ok(cmd) = rx.try_recv() {
+            seen.push_back(cmd);
+        }
+        seen.iter().any(|c| !c.quiet())
     }
 }
 
@@ -507,6 +520,34 @@ mod tests {
         }
         // The round over: sent, though the command still waits.
         assert_eq!(ask().await.unwrap(), b"netd");
+    }
+
+    /// A call's microphone and camera send commands all the time: they
+    /// don't set the round aside (it carries the call's signalling), and
+    /// what the window asked for behind them still does, in order.
+    #[tokio::test]
+    async fn a_calls_media_doesnt_hold_up_the_round() {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let line = Arc::new(Line::new(fake("netd").1, Commands::new(rx)));
+        let transport: Shared = line.clone();
+        let ask = || transport.exchange(&[1; 16], Vec::new());
+        tx.send(Cmd::CallMic(vec![0; 4])).unwrap();
+        {
+            let _rounding = line.clone().rounding();
+            assert_eq!(ask().await.unwrap(), b"netd");
+        }
+        tx.send(Cmd::Reattach).unwrap();
+        {
+            let _rounding = line.clone().rounding();
+            assert!(matches!(ask().await, Err(NetError::SetAside)));
+        }
+        let next = || std::future::poll_fn(|cx| line.commands.poll(cx));
+        assert!(matches!(next().await, Some(Cmd::CallMic(_))));
+        assert!(matches!(next().await, Some(Cmd::Reattach)));
+        {
+            let _rounding = line.clone().rounding();
+            assert_eq!(ask().await.unwrap(), b"netd");
+        }
     }
 
     /// The mixnet connect takes as long as Tor and the gateway take. The
