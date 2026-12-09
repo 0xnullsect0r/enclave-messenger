@@ -260,6 +260,14 @@ bind_java_type! {
 }
 
 bind_java_type! {
+    AndroidKeyCharacterMap => "android.view.KeyCharacterMap",
+    methods {
+        static fn load(device_id: jint) -> AndroidKeyCharacterMap,
+        fn get(key_code: jint, meta_state: jint) -> jint,
+    }
+}
+
+bind_java_type! {
     JFile => "java.io.File",
     methods {
         fn get_absolute_path() -> JString,
@@ -548,6 +556,21 @@ impl JavaHelper {
         self.with_jni_env(|env, _helper| {
             let long_press_timeout = AndroidViewConfiguration::get_long_press_timeout(env)?;
             Ok(Duration::from_millis(long_press_timeout as _))
+        })
+    }
+
+    /// The character the key types with `meta_state` held, by Android's key
+    /// map for the virtual keyboard (what its text fields insert for a
+    /// hardware key, the system's layout): 0 when it types none. `Err` when
+    /// the map couldn't be had, with why.
+    pub fn key_char(
+        &self,
+        key_code: jint,
+        meta_state: jint,
+    ) -> Result<jint, jni::errors::Error> {
+        self.with_jni_env(|env, _helper| {
+            let map = AndroidKeyCharacterMap::load(env, -1)?;
+            map.get(env, key_code, meta_state)
         })
     }
 

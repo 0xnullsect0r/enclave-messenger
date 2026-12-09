@@ -51,10 +51,33 @@ pub fn install_tls_provider() {
 #[cfg(feature = "tor")]
 pub struct ArtiDialer(pub std::sync::Arc<arti_client::TorClient<tor_rtcompat::PreferredRuntime>>);
 
+/// arti reports that the network filters connections to Tor: they open, and
+/// the handshake is cut, again and again ([`ArtiDialer::bootstrap`]). tord
+/// then tells netd Tor is blocked, as when the bootstrap budget ran out.
+#[cfg(feature = "tor")]
+#[derive(Debug)]
+pub struct Filtering;
+
+#[cfg(feature = "tor")]
+impl std::fmt::Display for Filtering {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the network filters connections to Tor")
+    }
+}
+
+#[cfg(feature = "tor")]
+impl std::error::Error for Filtering {}
+
 #[cfg(feature = "tor")]
 mod arti {
-    use super::ArtiDialer;
+    use super::{ArtiDialer, Filtering};
     use crate::socks::{Dialer, Stream};
+
+    /// How often arti's view is asked while Tor comes up.
+    const WATCH: std::time::Duration = std::time::Duration::from_secs(1);
+    /// Times in a row arti must report [`super::Filtering`] before it is
+    /// said: a verdict arti goes back on isn't one.
+    const FILTERED_FOR: u32 = 3;
 
     impl ArtiDialer {
         /// Bootstrap a Tor client keeping its state and cache under `dir`,
@@ -109,9 +132,41 @@ mod arti {
                 .min_exit_circs_for_port(3)
                 .disable_at_threshold(16);
             let cfg = b.build().map_err(std::io::Error::other)?;
-            let client = arti_client::TorClient::create_bootstrapped(cfg)
-                .await
+            let client = arti_client::TorClient::builder()
+                .config(cfg)
+                .create_unbootstrapped()
                 .map_err(std::io::Error::other)?;
+            // Not `create_bootstrapped`: while Tor comes up, arti's own view
+            // of what keeps it from getting through is watched.
+            let made = {
+                let boot = client.bootstrap();
+                tokio::pin!(boot);
+                let mut filtered_for = 0;
+                loop {
+                    tokio::select! {
+                        r = &mut boot => break r.map_err(std::io::Error::other),
+                        _ = tokio::time::sleep(WATCH) => {
+                            // arti says the network filters connections to
+                            // Tor: they open, and the handshake is cut,
+                            // again and again. Without bridges that is said
+                            // at once, and the app offers bridges ([`Filtering`])
+                            // rather than when the budget runs out. With
+                            // bridges it isn't: a slow bridge is still coming
+                            // up, and this is said of it too.
+                            let filtered = bridges.is_empty()
+                                && matches!(
+                                    client.bootstrap_status().blocked().map(|b| b.kind()),
+                                    Some(arti_client::status::BlockageKind::Filtering)
+                                );
+                            filtered_for = if filtered { filtered_for + 1 } else { 0 };
+                            if filtered_for >= FILTERED_FOR {
+                                break Err(std::io::Error::other(Filtering));
+                            }
+                        }
+                    }
+                }
+            };
+            made?;
             Ok(Self(client))
         }
     }

@@ -174,6 +174,14 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
         let dialer: Arc<dyn crate::Dialer> = tokio::select! {
             r = boot => match r {
                 Ok(Ok(d)) => d,
+                // arti says the network filters connections to Tor: said as
+                // the budget running out is, with time to spare.
+                #[cfg(feature = "tor")]
+                Ok(Err(e)) if e.get_ref().is_some_and(|c| c.is::<crate::Filtering>()) => {
+                    eprintln!("enclave-tord: {e}");
+                    let _ = say(&mut stdout, "blocked").await;
+                    return ExitCode::FAILURE;
+                }
                 Ok(Err(e)) => {
                     eprintln!("enclave-tord: {}", chain(&e));
                     return ExitCode::FAILURE;
@@ -259,11 +267,19 @@ fn read_only() -> Vec<std::path::PathBuf> {
 /// How often a waiting tord looks at the state directory again.
 const CLAIM_POLL: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// Times in a row a standby tord must find the state directory free
+/// before it takes it: the one in use, which doesn't wait, gets it first.
+const CLAIM_FREE_FOR: u32 = 5;
+
 /// Take the state directory for this process: lock [`CLAIM`] in it,
 /// waiting (and saying so: `waiting`, then `claimed`) while another tord
 /// has it. A `standby` one waits until it has seen another holding it, so
-/// the netd in use always gets Tor first. `None`: our stdin closed while
-/// we waited.
+/// the netd in use always gets Tor first; and once that one is gone, until
+/// the directory has stayed free ([`CLAIM_FREE_FOR`]). The tord it saw may
+/// have been one on its way out (the network started again, the app opened
+/// again): the one in use, starting then, must get the directory, not the
+/// spare: left waiting for the spare, it would never have Tor. `None`: our
+/// stdin closed while we waited.
 async fn claim(
     state: &std::path::Path,
     standby: bool,
@@ -276,13 +292,21 @@ async fn claim(
         .write(true)
         .open(state.join(CLAIM))?;
     let mut seen_held = !standby;
+    let mut free_for = 0;
     let mut waited = false;
     loop {
         match try_lock(&f) {
-            Ok(true) if seen_held => break,
-            // Not taken yet by the one we stand in for.
-            Ok(true) => unlock(&f)?,
-            Ok(false) => seen_held = true,
+            Ok(true) if !standby || (seen_held && free_for >= CLAIM_FREE_FOR) => break,
+            // Not taken yet by the one we stand in for, or taken by it
+            // and let go just now.
+            Ok(true) => {
+                unlock(&f)?;
+                free_for += 1;
+            }
+            Ok(false) => {
+                seen_held = true;
+                free_for = 0;
+            }
             // A system without file locks: Tor starts unguarded rather than
             // not at all.
             Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {
@@ -455,5 +479,82 @@ mod tests {
             bootstrap_budget(&["snowflake 192.0.2.3:80 fingerprint=x".into()]),
             BRIDGED_BOOTSTRAP
         );
+    }
+}
+
+#[cfg(all(test, unix))]
+mod claim_tests {
+    use super::{CLAIM, CLAIM_FREE_FOR, CLAIM_POLL, claim, try_lock, unlock};
+
+    /// The network started again (or the app was opened again) while the
+    /// last tord still held the state directory: once it lets go, the one
+    /// in use takes it, not the spare (which saw the last one holding it,
+    /// and would keep Tor from the one in use for as long as it ran).
+    #[tokio::test]
+    async fn the_one_in_use_gets_the_state_directory_before_the_spare() {
+        let state = std::env::temp_dir().join(format!("enclave-tord-claim-{}", std::process::id()));
+        std::fs::create_dir_all(&state).unwrap();
+        let open = |name: &str| {
+            tokio::fs::File::from_std(
+                std::fs::OpenOptions::new()
+                    .create(true)
+                    .read(true)
+                    .write(true)
+                    .truncate(true)
+                    .open(state.join(name))
+                    .unwrap(),
+            )
+        };
+        // Another tord has the directory, and lets go of it shortly.
+        let last = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(state.join(CLAIM))
+            .unwrap();
+        assert!(try_lock(&last).unwrap());
+        let taker = |standby: bool, said: &'static str| {
+            let state = state.clone();
+            let (stdin, kept) = tokio::io::duplex(64);
+            let mut stdin = tokio::io::BufReader::new(stdin);
+            let mut out = open(said);
+            tokio::spawn(async move {
+                let _kept = kept;
+                claim(&state, standby, &mut stdin, &mut out).await
+            })
+        };
+        let mut in_use = taker(false, "in-use.txt");
+        tokio::time::sleep(CLAIM_POLL * 4 / 5).await;
+        let mut spare = taker(true, "spare.txt");
+        tokio::time::sleep(CLAIM_POLL * 3).await;
+        let said = |name: &str| std::fs::read_to_string(state.join(name)).unwrap();
+        assert_eq!(said("in-use.txt"), "waiting\n");
+        assert_eq!(said("spare.txt"), "waiting\n");
+        unlock(&last).unwrap();
+        drop(last);
+        let ours = tokio::time::timeout(CLAIM_POLL * 4, &mut in_use)
+            .await
+            .expect("the one in use takes the directory at once")
+            .unwrap()
+            .unwrap();
+        assert!(ours.is_some());
+        // The spare stands by still: not its turn while the one in use
+        // has it, nor right after it was let go.
+        let none = tokio::time::timeout(CLAIM_POLL * (CLAIM_FREE_FOR - 2), &mut spare).await;
+        assert!(
+            none.is_err(),
+            "the spare took the directory from the one in use"
+        );
+        assert_eq!(said("spare.txt"), "waiting\n");
+        // The one in use is gone: the spare's turn.
+        drop(ours);
+        let theirs = tokio::time::timeout(CLAIM_POLL * (CLAIM_FREE_FOR + 4), &mut spare)
+            .await
+            .expect("the spare takes the directory once it stays free")
+            .unwrap()
+            .unwrap();
+        assert!(theirs.is_some());
+        assert_eq!(said("spare.txt"), "waiting\nclaimed\n");
+        let _ = std::fs::remove_dir_all(state);
     }
 }

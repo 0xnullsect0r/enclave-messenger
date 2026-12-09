@@ -4,11 +4,14 @@
 use crate::{AppWindow, ContactRow, DeviceRow, FolderRow, MessageRow, PickRow, Screen, Sheet};
 pub use enclave_ipc::{ClipFrames, Device, Effect, Msg, Pick, Preview, Row, Snapshot};
 use slint::{
-    Color, Image, Model, ModelRc, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel,
+    Color, ComponentHandle, Image, Model, ModelRc, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer,
+    SharedString, VecModel,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 thread_local! {
     /// Picture previews by (conversation, message position), for this run
@@ -364,8 +367,99 @@ pub fn qr_image(text: &str) -> Image {
     Image::from_rgb8(buf)
 }
 
+/// What the window sent to the vault, and what the vault says it handled.
+#[derive(Default)]
+pub struct Ledger {
+    sent: u32,
+    /// The last command sent that isn't [`Cmd::quiet`].
+    loud: u32,
+    /// What the last snapshot says the vault handled.
+    handled: u32,
+}
+
+/// Whether the vault handled everything the window waits for.
+fn caught_up(ledger: &Mutex<Ledger>) -> bool {
+    let l = ledger
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    (l.loud.wrapping_sub(l.handled) as i32) <= 0
+}
+
+/// Commands to the vault: each has the window say it is waiting until the
+/// vault handled it ([`waiting`]).
+#[derive(Clone)]
+pub struct To {
+    tx: tokio::sync::mpsc::UnboundedSender<enclave_ipc::Cmd>,
+    ledger: Arc<Mutex<Ledger>>,
+    ui: slint::Weak<AppWindow>,
+}
+
+impl To {
+    /// Commands to the vault go to `tx`; the window `ui` is told it is
+    /// waiting.
+    pub fn new(
+        tx: tokio::sync::mpsc::UnboundedSender<enclave_ipc::Cmd>,
+        ui: slint::Weak<AppWindow>,
+    ) -> Self {
+        Self {
+            tx,
+            ledger: Arc::new(Mutex::new(Ledger::default())),
+            ui,
+        }
+    }
+
+    /// Where the window and the vault's outputs note what was handled.
+    pub fn ledger(&self) -> Arc<Mutex<Ledger>> {
+        Arc::clone(&self.ledger)
+    }
+
+    pub fn send(
+        &self,
+        cmd: enclave_ipc::Cmd,
+    ) -> Result<(), tokio::sync::mpsc::error::SendError<enclave_ipc::Cmd>> {
+        {
+            let mut l = self
+                .ledger
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            l.sent = l.sent.wrapping_add(1);
+            if !cmd.quiet() {
+                l.loud = l.sent;
+            }
+        }
+        let (ledger, ui) = (self.ledger(), self.ui.clone());
+        let _ = ui.upgrade_in_event_loop(move |ui| waiting(&ui, &ledger));
+        self.tx.send(cmd)
+    }
+}
+
+/// How long the vault may take with what it was asked for before the
+/// window says it is waiting.
+const WAIT_SHOWN: Duration = Duration::from_millis(250);
+
+/// The window says the vault is at something (`AppWindow::vault-busy`)
+/// while it hasn't handled what the window last asked for. On the UI
+/// thread.
+pub fn waiting(ui: &AppWindow, ledger: &Arc<Mutex<Ledger>>) {
+    if caught_up(ledger) {
+        ui.set_vault_busy(false);
+        return;
+    }
+    let (w, ledger) = (ui.as_weak(), Arc::clone(ledger));
+    slint::Timer::single_shot(WAIT_SHOWN, move || {
+        if let (Some(ui), false) = (w.upgrade(), caught_up(&ledger)) {
+            ui.set_vault_busy(true);
+        }
+    });
+}
+
 /// Push a snapshot into the window.
-pub fn apply(ui: &AppWindow, s: &Snapshot) {
+pub fn apply(ui: &AppWindow, s: &Snapshot, ledger: &Arc<Mutex<Ledger>>) {
+    ledger
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .handled = s.handled;
+    waiting(ui, ledger);
     ui.set_my_name(s.my_name.clone().into());
     ui.set_my_initials(initials(&s.my_name).into());
     ui.set_my_about(s.my_about.clone().into());
@@ -497,7 +591,7 @@ pub fn apply(ui: &AppWindow, s: &Snapshot) {
     ui.set_code_words(strings(&s.code_words));
     ui.set_code_words_english(s.code_words_english);
     ui.set_status_line(crate::i18n::tr(&s.status).into());
-    ui.set_setup_failed(s.status.starts_with("Couldn't set up your address"));
+    ui.set_setup_failed(s.status.starts_with("Couldn't set up your address") || s.setup_unreached);
     ui.set_setup_step(i32::from(s.setup_step));
     ui.set_setup_steps(i32::from(enclave_ipc::SETUP_STEPS));
     // The vault has spoken: the welcome screen may offer setting up.
@@ -505,6 +599,7 @@ pub fn apply(ui: &AppWindow, s: &Snapshot) {
     ui.set_setup_part(i32::try_from(s.setup_part).unwrap_or(i32::MAX));
     ui.set_setup_parts(i32::try_from(s.setup_parts).unwrap_or(i32::MAX));
     ui.set_setup_left(i32::try_from(s.setup_left).unwrap_or(i32::MAX));
+    ui.set_setup_unreached(s.setup_unreached);
     ui.set_recovery_words(strings(&s.recovery_words));
     ui.set_recovery_saved(s.recovery_saved);
     ui.set_words_language(s.words_language.clone().into());
@@ -923,4 +1018,30 @@ fn apply_call(ui: &AppWindow, s: &Snapshot) {
         0
     };
     ui.set_call_elapsed(i32::try_from(elapsed).unwrap_or(0));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Ledger, caught_up};
+    use std::sync::Mutex;
+
+    fn ledger(loud: u32, handled: u32) -> Mutex<Ledger> {
+        Mutex::new(Ledger {
+            sent: loud,
+            loud,
+            handled,
+        })
+    }
+
+    /// The window waits for what it asked for until the vault handled the
+    /// last of it, and for nothing before anything was asked (the first
+    /// snapshot used to have the window say it was waiting).
+    #[test]
+    fn waiting_until_the_last_asked_for_is_handled() {
+        assert!(caught_up(&ledger(0, 0)));
+        assert!(!caught_up(&ledger(3, 2)));
+        assert!(caught_up(&ledger(3, 3)));
+        // A quiet one handled after: still nothing waited for.
+        assert!(caught_up(&ledger(3, 4)));
+    }
 }

@@ -34,7 +34,7 @@ const MAX_BACKUP: u64 = enclave_ipc::MAX_STAGED as u64;
 
 /// Hand `bytes` to the vault in parts it keeps for the next command;
 /// false when they fit in that command itself.
-fn stage(t: &tokio::sync::mpsc::UnboundedSender<Cmd>, bytes: &[u8]) -> bool {
+fn stage(t: &view::To, bytes: &[u8]) -> bool {
     if bytes.len() <= enclave_ipc::FILE_PART {
         return false;
     }
@@ -256,11 +256,7 @@ const SUPPORT: Option<&str> = option_env!("ENCLAVE_SUPPORT");
 /// Show this device's crash reports and handle what the person does with
 /// them: read, save as a file, send to Enclave Support as a message
 /// request (end-to-end encrypted like any other), or delete.
-fn crash_reports(
-    ui: &AppWindow,
-    dir: Option<std::path::PathBuf>,
-    tx: tokio::sync::mpsc::UnboundedSender<Cmd>,
-) {
+fn crash_reports(ui: &AppWindow, dir: Option<std::path::PathBuf>, tx: view::To) {
     let Some(dir) = dir else {
         return;
     };
@@ -329,7 +325,7 @@ type Playing = Arc<std::sync::Mutex<Option<(String, crate::audio::Playback)>>>;
 
 /// Voice notes: recording from the microphone (sent as a WAV recording,
 /// which the vault re-encodes), and playing.
-fn voice_notes(ui: &AppWindow, tx: tokio::sync::mpsc::UnboundedSender<Cmd>, playing: Playing) {
+fn voice_notes(ui: &AppWindow, tx: view::To, playing: Playing) {
     let recording: Rc<RefCell<Option<crate::audio::Recorder>>> = Rc::default();
     let (r, w) = (Rc::clone(&recording), ui.as_weak());
     ui.on_record_voice(move || {
@@ -387,7 +383,7 @@ fn voice_notes(ui: &AppWindow, tx: tokio::sync::mpsc::UnboundedSender<Cmd>, play
 
 /// Release updates: "Check for updates", "Verify this build", and (where
 /// this install updates itself) "Update" (`crate::updater`).
-fn updates(ui: &AppWindow, tx: tokio::sync::mpsc::UnboundedSender<Cmd>) {
+fn updates(ui: &AppWindow, tx: view::To) {
     let t = tx.clone();
     ui.on_check_updates(move || {
         let _ = t.send(Cmd::CheckUpdates);
@@ -796,7 +792,11 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
     // The person's language, for the window and for what the vault writes.
     let lang = crate::i18n::set_language(&crate::i18n::system_language());
     let _ = slint::select_bundled_translation(lang.unwrap_or(""));
-    let ((tx, mut out), _separate) = vault::start(mode, single_process);
+    let ((raw, mut out), _separate) = vault::start(mode, single_process);
+    // Each command has the window say it is waiting until the vault
+    // handled it (`view::waiting`).
+    let tx = view::To::new(raw, ui.as_weak());
+    let ledger = tx.ledger();
     // Links opened later: from another copy of the app, or (macOS) from
     // the system. They wait in the vault until the profile is unlocked.
     #[cfg(desktop)]
@@ -1102,11 +1102,11 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
                     }
                     other => other,
                 };
-                let vt = video_tx.clone();
+                let (vt, ledger) = (video_tx.clone(), ledger.clone());
                 let _ = w.upgrade_in_event_loop(move |ui| match o {
                     Out::VideoPiece(p) => crate::video::piece(&ui, p, &vt),
                     Out::Snapshot(s) => {
-                        view::apply(&ui, &s);
+                        view::apply(&ui, &s, &ledger);
                         if smoke {
                             println!("enclave: started");
                             let _ = slint::quit_event_loop();
@@ -2050,7 +2050,34 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
         let _ = t.send(Cmd::SetBridges(b.to_string()));
         if let Some(ui) = w.upgrade() {
             ui.set_bridges_input("".into());
+            // On the screen a failed setup left: at once, before the vault
+            // has started the network again and says so itself.
+            if ui.get_screen() == Screen::SettingUp && ui.get_setup_failed() {
+                ui.set_setup_failed(false);
+                ui.set_status_line(
+                    crate::i18n::tr("Connecting to Tor with the new bridge settings…").into(),
+                );
+            }
+            // Set from a screen that stopped for Tor (setting up, linking,
+            // restoring): the sheet goes, so the way on shows. In Settings
+            // it stays, and says which is set.
+            if ui.get_screen() != Screen::Main {
+                ui.set_sheet(Sheet::None);
+            }
         }
+    });
+    let t = tx.clone();
+    let w = ui.as_weak();
+    ui.on_resume_setup(move || {
+        if let Some(ui) = w.upgrade() {
+            ui.set_screen(Screen::SettingUp);
+            // At once, before the vault's first step arrives.
+            ui.set_setup_failed(false);
+            ui.set_status_line(
+                crate::i18n::tr("This can take a minute: everything goes through Tor.").into(),
+            );
+        }
+        let _ = t.send(Cmd::ResumeSetup);
     });
     let t = tx.clone();
     ui.on_approve_recovery(move || {
@@ -2349,12 +2376,7 @@ struct CallCamera {
 }
 
 impl CallCamera {
-    fn start(
-        width: u32,
-        height: u32,
-        tx: tokio::sync::mpsc::UnboundedSender<Cmd>,
-        ui: slint::Weak<AppWindow>,
-    ) -> Self {
+    fn start(width: u32, height: u32, tx: view::To, ui: slint::Weak<AppWindow>) -> Self {
         let send = move |fw: u32, fh: u32, rgb: &[u8]| {
             let frame = crate::camera::fit(fw, fh, rgb, width, height, false);
             let _ = tx.send(Cmd::CallFrame(width, height, frame));

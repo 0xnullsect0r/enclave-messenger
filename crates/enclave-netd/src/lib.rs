@@ -925,10 +925,16 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
     if let Some(starting) = tor_pending {
         let noted = tor_tx.clone();
         rt.spawn(async move {
+            let (gone_from, now_ours) = (noted.clone(), noted);
             let waiting = move || {
-                let _ = noted.send(TorUp::Waiting);
+                let _ = gone_from.send(TorUp::Waiting);
             };
-            match starting.ready_noting(TOR_BOOTSTRAP, waiting).await {
+            // The wait was for another tord going, not one running
+            // ([`crate::TorUp::Waiting`]): Tor is coming up from here.
+            let claimed = move || {
+                let _ = now_ours.send(TorUp::Starting);
+            };
+            match starting.ready_noting(TOR_BOOTSTRAP, waiting, claimed).await {
                 Ok(t) => {
                     let _ = tor_tx.send(TorUp::Up(t.carrier.clone()));
                     let _kept = t;

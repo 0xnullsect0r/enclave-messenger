@@ -53,20 +53,31 @@ const STATUS_TRIES: u32 = 120;
 /// Tries for each chunk of an upload in several.
 const CHUNK_TRIES: u32 = 4;
 
+/// Requests of a transfer in a row that got no answer, since one did, past
+/// which it stops ([`Rpc::dir_put_with_progress`], [`Rpc::dir_get`]): with
+/// every stream timing out (a bridge that stopped carrying), waiting out
+/// each chunk's tries took minutes to say so.
+const STALLED: u32 = 10;
+
 /// Told how a transfer in several chunks goes ([`Rpc::set_progress`]):
 /// which part ("Their keys"), chunks done, chunks in all.
 pub type ProgressFn = Arc<dyn Fn(&'static str, u32, u32) + Send + Sync>;
 
-/// What a directory object is, as the person reads it in a progress bar:
-/// ours going up, or someone's coming down.
+/// What a directory object is, as the person reads it in a progress bar
+/// ("Server list: 12 of 28"): ours going up, or someone's coming down.
 fn part_of(kind: DirKind, up: bool) -> &'static str {
-    match (kind, up) {
-        (DirKind::Vault, true) => "Your keys",
-        (DirKind::Vault, false) => "Their keys",
-        (DirKind::Bundle, _) => "Device keys",
-        (DirKind::Manifest, _) => "Account",
-        (_, true) => "Sending",
-        (_, false) => "Receiving",
+    match kind {
+        DirKind::Vault if up => "Your keys",
+        DirKind::Vault => "Their keys",
+        DirKind::Bundle => "Device keys",
+        DirKind::Manifest | DirKind::Migration | DirKind::Moved => "Account",
+        DirKind::Attest => "Device approvals",
+        DirKind::Username => "Username",
+        DirKind::Descriptor => "Server details",
+        DirKind::ServerList => "Server list",
+        DirKind::Update => "Update",
+        DirKind::Tombstone => "Deletion",
+        DirKind::Equivocation => "Evidence",
     }
 }
 
@@ -352,6 +363,8 @@ impl Rpc {
         // sent again: the server keeps chunks by index, so one that did
         // arrive is only replaced.
         let tries = if chunks.len() > 1 { CHUNK_TRIES } else { 1 };
+        // Requests in a row with no answer, since the last answered.
+        let stalled = Arc::new(std::sync::atomic::AtomicU32::new(0));
         for (i, c) in chunks.iter().enumerate() {
             let req = DirRequest {
                 kind,
@@ -368,10 +381,19 @@ impl Rpc {
             let transport = Arc::clone(&self.transport);
             let server_key = server_key.clone();
             let server = *server;
+            let stalled = Arc::clone(&stalled);
             sending.push(Box::pin(async move {
-                chunk_tried(&*transport, &server_key, &server, &env, &mut own, tries)
-                    .await
-                    .map(|(s, _)| s)
+                chunk_tried(
+                    &*transport,
+                    &server_key,
+                    &server,
+                    &env,
+                    &mut own,
+                    tries,
+                    &stalled,
+                )
+                .await
+                .map(|(s, _)| s)
             }));
         }
         let mut done = 0;
@@ -430,6 +452,8 @@ impl Rpc {
         // a time over Tor, each waiting for its slot and its answer's, that
         // was minutes), each sent again if its answer didn't come.
         let server_key = self.key(server, now).await?;
+        // Requests in a row with no answer, since the last answered.
+        let stalled = Arc::new(std::sync::atomic::AtomicU32::new(0));
         let mut getting: Vec<Got> = Vec::new();
         for i in 1..r.total {
             let req = DirRequest {
@@ -446,6 +470,7 @@ impl Rpc {
             let transport = Arc::clone(&self.transport);
             let server_key = server_key.clone();
             let server = *server;
+            let stalled = Arc::clone(&stalled);
             getting.push(Box::pin(async move {
                 let r = chunk_tried(
                     &*transport,
@@ -454,6 +479,7 @@ impl Rpc {
                     &env,
                     &mut own,
                     CHUNK_TRIES,
+                    &stalled,
                 )
                 .await;
                 (i, r)
@@ -764,7 +790,10 @@ async fn chunk(
 
 /// [`chunk`], sent again (up to [`CHUNK_TRIES`]) when its answer didn't
 /// come: a stalled stream over Tor. Chunks are kept and served by index,
-/// so a repeat changes nothing.
+/// so a repeat changes nothing. `stalled` counts the requests of the
+/// transfer in a row without an answer: at [`STALLED`] this one isn't sent
+/// again, and the transfer stops with it.
+#[allow(clippy::too_many_arguments)]
 async fn chunk_tried(
     transport: &dyn Transport,
     key: &ServerKey,
@@ -772,12 +801,22 @@ async fn chunk_tried(
     env: &[u8],
     rng: &mut HedgedRng,
     tries: u32,
+    stalled: &std::sync::atomic::AtomicU32,
 ) -> Result<(Status, Option<DirReply>)> {
+    use std::sync::atomic::Ordering::Relaxed;
     let mut tried = 0;
     loop {
         tried += 1;
         match chunk(transport, key, server, env, rng).await {
-            Err(CoreError::Net(_)) if tried < tries => continue,
+            Ok(r) => {
+                stalled.store(0, Relaxed);
+                return Ok(r);
+            }
+            Err(e @ CoreError::Net(_)) => {
+                if tried >= tries || stalled.fetch_add(1, Relaxed) + 1 >= STALLED {
+                    return Err(e);
+                }
+            }
             r => return r,
         }
     }

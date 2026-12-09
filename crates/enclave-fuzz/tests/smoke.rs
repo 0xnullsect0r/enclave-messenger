@@ -206,4 +206,15 @@ fn found_by_the_nightly_fuzzer() {
             255, 0, 0, 0, 10, 137,
         ],
     );
+    // media: a 32-bit Golomb residual code whose value wraps to 0 (dav1d's
+    // unsigned subtraction wraps; rav1d's checked one overflowed).
+    enclave_fuzz::run(
+        "media",
+        &[
+            0, 0, 0, 12, 12, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 38, 177, 0, 65, 0, 17, 85,
+            18, 255, 41, 137, 80, 78, 71, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 96, 12, 0, 27, 151, 151,
+            151, 151, 151, 151, 151, 5, 0, 0, 0, 0, 0, 0, 4, 0, 7, 156, 255, 17, 85, 18, 255, 153,
+            80, 78, 71, 13, 156, 255, 17, 23,
+        ],
+    );
 }

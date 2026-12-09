@@ -113,6 +113,22 @@ pub fn all_stopped() -> bool {
 /// Every netd's "still running" flag, as started.
 static STARTED: std::sync::Mutex<Vec<Arc<AtomicBool>>> = std::sync::Mutex::new(Vec::new());
 
+/// The netd transports started and still alive: [`stop_all`] closes them.
+static LIVE: std::sync::Mutex<Vec<std::sync::Weak<PipeTransport>>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Every netd started from here stops now ([`PipeTransport::stop`]): for
+/// when the network is started again (a bridge set), so the old ones go,
+/// and with them their tords, which hold Tor's state directory from the
+/// next ones.
+pub fn stop_all() {
+    if let Ok(mut live) = LIVE.lock() {
+        for t in live.drain(..).filter_map(|w| w.upgrade()) {
+            t.stop();
+        }
+    }
+}
+
 /// Spare netd processes started with the first. The confined vault can't
 /// start programs, so if netd dies the next request goes to a spare that is
 /// already running; when all are gone, the network is down until restart.
@@ -140,6 +156,38 @@ struct Link {
     // exits by itself once what was sent one way has left (at most 10 s),
     // so it isn't killed.
     _child: Box<dyn Send + Sync>,
+    /// Its two tasks: stopped with the link, which closes netd's stdin and
+    /// stdout both.
+    reader: tokio::task::AbortHandle,
+    writer: tokio::task::AbortHandle,
+    /// netd's stdin, kept hold of to shut it down ([`Link::stop`]).
+    held: Option<std::os::fd::OwnedFd>,
+}
+
+impl Link {
+    /// Both ends closed, and nothing more sent: netd sees its input end
+    /// and goes. Its stdin is shut down first: closing our descriptors of
+    /// it wouldn't end it while a reader parked in a read holds another
+    /// (`enclave_platform::process::shut_down`).
+    fn stop(&self) {
+        self.alive.store(false, Ordering::SeqCst);
+        if let Some(fd) = &self.held {
+            use std::os::fd::AsFd as _;
+            enclave_platform::process::shut_down(fd.as_fd());
+        }
+        self.reader.abort();
+        self.writer.abort();
+    }
+}
+
+impl Drop for Link {
+    fn drop(&mut self) {
+        // The write side alone isn't netd's end: on Android the helper is
+        // on one socket, whose input ends only when every descriptor of
+        // ours is closed. Without this a netd let go of (the network
+        // started again with a bridge) never noticed, and stayed.
+        self.stop();
+    }
 }
 
 /// Where `enclave-netd` should be: next to this executable (or linked
@@ -168,13 +216,17 @@ impl Link {
             Box<dyn tokio::io::AsyncWrite + Send + Unpin>,
             Box<dyn tokio::io::AsyncRead + Send + Unpin>,
             Box<dyn Send + Sync>,
+            Option<std::os::fd::OwnedFd>,
         );
-        let (mut stdin, mut stdout, child): Pipes =
+        use std::os::fd::AsFd as _;
+        let (mut stdin, mut stdout, child, held): Pipes =
             match enclave_platform::process::start("enclave-netd", args.clone())? {
                 // A thread of this process (Android, iOS).
                 Some(p) => {
                     let (w, r) = enclave_ipc::stdio::pipes(p);
-                    (Box::new(w), Box::new(r), Box::new(()))
+                    // The write end kept hold of too, to shut it down.
+                    let held = w.as_fd().try_clone_to_owned().ok();
+                    (Box::new(w), Box::new(r), Box::new(()), held)
                 }
                 None => {
                     let mut cmd = Command::new(bin);
@@ -192,10 +244,12 @@ impl Link {
                         .stdout
                         .take()
                         .ok_or_else(|| std::io::Error::other("no stdout"))?;
+                    let held = stdin.as_fd().try_clone_to_owned().ok();
                     (
                         Box::new(stdin),
                         Box::new(stdout),
                         Box::new(Mutex::new(child)),
+                        held,
                     )
                 }
             };
@@ -203,7 +257,7 @@ impl Link {
         let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
         let sockets: Sockets = Arc::default();
         let alive = Arc::new(AtomicBool::new(true));
-        tokio::spawn(async move {
+        let writer = tokio::spawn(async move {
             while let Some(body) = rx.recv().await {
                 if frame::write_frame(&mut stdin, &body).await.is_err() {
                     break;
@@ -213,7 +267,7 @@ impl Link {
         let p = Arc::clone(&pending);
         let a = Arc::clone(&alive);
         let socks = Arc::clone(&sockets);
-        tokio::spawn(async move {
+        let reader = tokio::spawn(async move {
             while let Ok(body) = frame::read_frame(&mut stdout).await {
                 let Ok(reply) = NetReply::decode(&body) else {
                     break;
@@ -254,11 +308,23 @@ impl Link {
             sockets,
             alive,
             _child: child,
+            reader: reader.abort_handle(),
+            writer: writer.abort_handle(),
+            held,
         })
     }
 }
 
 impl PipeTransport {
+    /// Close every link: netd (and its spares) sees its input end and goes,
+    /// and with it its tord, which then lets go of Tor's state directory
+    /// for the next one. What still waits on them is told netd stopped.
+    pub fn stop(&self) {
+        for l in &self.links {
+            l.stop();
+        }
+    }
+
     /// Start netd, and [`SPARES`] more, knowing `servers` (id and route,
     /// `nym:ADDRESS` or `HOST:PORT`), with `extra` arguments. Must run
     /// inside a tokio runtime, before the vault confines itself.
@@ -266,7 +332,7 @@ impl PipeTransport {
         bin: &std::path::Path,
         servers: &[(ServerId, String)],
         extra: &[String],
-    ) -> std::io::Result<Self> {
+    ) -> std::io::Result<Arc<Self>> {
         let mut links = vec![Link::spawn(bin, servers, extra)?];
         // The spares' Tor stands by: one Tor per state directory, the one
         // in use first.
@@ -283,10 +349,15 @@ impl PipeTransport {
         if let Ok(mut all) = STARTED.lock() {
             all.extend(links.iter().map(|l| Arc::clone(&l.alive)));
         }
-        Ok(Self {
+        let t = Arc::new(Self {
             links,
             tickets: std::sync::Mutex::new(None),
-        })
+        });
+        if let Ok(mut live) = LIVE.lock() {
+            live.retain(|w| w.strong_count() > 0);
+            live.push(Arc::downgrade(&t));
+        }
+        Ok(t)
     }
 
     /// netd processes still running.

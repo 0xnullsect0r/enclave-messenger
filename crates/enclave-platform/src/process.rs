@@ -163,6 +163,29 @@ pub fn start(name: &str, args: Vec<String>) -> std::io::Result<Option<InProcess>
     }))
 }
 
+/// End what a helper reads from us, at once, whatever else of ours still
+/// holds its connection. A helper on one socket ([`Remote`]: a socket pair
+/// whose two descriptors here are the same socket) sees its input end only
+/// when every descriptor of ours is closed, and a reader parked in a read
+/// on it holds one until the helper is gone: each waits for the other. The
+/// shutdown is the socket's, so it reaches the helper whatever is open. On
+/// a pipe (a program's, a thread's helper) it fails harmlessly, and needn't
+/// work: there the write end closing is the helper's end.
+pub fn shut_down(fd: std::os::fd::BorrowedFd<'_>) {
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsRawFd;
+        // SAFETY: shutdown takes a descriptor by value and touches no
+        // memory of ours; on one that isn't a socket it fails, which is
+        // left as it is.
+        unsafe {
+            let _ = libc::shutdown(fd.as_raw_fd(), libc::SHUT_RDWR);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = fd;
+}
+
 /// Run the registered helper `name` with `args` on a thread of its own,
 /// reading and writing `io`: in a helper process of the app's, on the
 /// connection the app handed over ([`Remote`]).

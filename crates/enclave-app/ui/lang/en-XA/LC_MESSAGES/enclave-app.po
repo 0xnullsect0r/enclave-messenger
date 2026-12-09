@@ -121,6 +121,10 @@ msgstr "[Á PÍÑ ñééds át léást ········{} dígíts.···]"
 msgid "A backup is on your server now, and is renewed every week."
 msgstr "[Á báçkúp ís óñ ýóúr sérvér ñów, áñd ís réñéwéd évérý wéék.·······················]"
 
+#: ui/app.slint
+msgid "A bridge gets around the block."
+msgstr "[Á brídgé géts áróúñd thé blóçk.············]"
+
 #: enclave-vault/src/engine.rs
 msgid "A faster route didn't answer just now; Tor is carrying it."
 msgstr "[Á fástér róúté dídñ't áñswér júst ñów; Tór ís çárrýíñg ít.·······················]"
@@ -274,6 +278,10 @@ msgid "All conversations"
 msgstr "[Áll çóñvérsátíóñs······]"
 
 #: ui/app.slint
+msgid "All photos and files"
+msgstr "[Áll phótós áñd fílés········]"
+
+#: ui/app.slint
 msgid "Also block them"
 msgstr "[Álsó blóçk thém······]"
 
@@ -305,7 +313,7 @@ msgstr "[Áñímátéd píçtúré······]"
 msgid "Anonymous"
 msgstr "[Áñóñýmóús···]"
 
-#: ui/app.slint
+#: enclave-vault/src/engine.rs ui/app.slint
 msgid "Another copy of Enclave is using Tor on this profile. This one continues when it closes."
 msgstr "[Áñóthér çópý óf Éñçlávé ís úsíñg Tór óñ thís prófílé. Thís óñé çóñtíñúés whéñ ít çlósés.···································]"
 
@@ -550,6 +558,10 @@ msgid "Change PIN"
 msgstr "[Çháñgé PÍÑ····]"
 
 #: ui/app.slint
+msgid "Change bridge"
+msgstr "[Çháñgé brídgé·····]"
+
+#: ui/app.slint
 msgid "Change my words"
 msgstr "[Çháñgé mý wórds······]"
 
@@ -744,6 +756,10 @@ msgstr "[Çómpáré thésé ñúmbérs wíth ··········{} íñ pérs�
 #: ui/app.slint
 msgid "Connected. Your messages travel through it; the first connection of a session can take a minute."
 msgstr "[Çóññéçtéd. Ýóúr mésságés trávél thróúgh ít; thé fírst çóññéçtíóñ óf á séssíóñ çáñ táké á míñúté.······································]"
+
+#: enclave-app/src/shell.rs enclave-vault/src/engine.rs
+msgid "Connecting to Tor with the new bridge settings…"
+msgstr "[Çóññéçtíñg tó Tór wíth thé ñéw brídgé séttíñgs…··················]"
 
 #: ui/app.slint
 msgid "Connecting…"
@@ -1030,10 +1046,6 @@ msgid "Couldn't reach the group's server. Try again in a moment."
 msgstr "[Çóúldñ't réáçh thé gróúp's sérvér. Trý ágáíñ íñ á móméñt.······················]"
 
 #: enclave-vault/src/engine.rs
-msgid "Couldn't reach the server. Check your connection and try again."
-msgstr "[Çóúldñ't réáçh thé sérvér. Çhéçk ýóúr çóññéçtíóñ áñd trý ágáíñ.·························]"
-
-#: enclave-vault/src/engine.rs
 msgid "Couldn't reach the server. Still trying…"
 msgstr "[Çóúldñ't réáçh thé sérvér. Stíll trýíñg…················]"
 
@@ -1160,6 +1172,10 @@ msgstr "[Çóúldñ't séñd ýóúr vóté. Thé póll máý bé çlóséd.··
 #: enclave-app/src/view.rs
 msgid "Couldn't set up your address"
 msgstr "[Çóúldñ't sét úp ýóúr áddréss···········]"
+
+#: enclave-vault/src/engine.rs
+msgid "Couldn't set up your address: Tor is still connecting. Try again in a moment."
+msgstr "[Çóúldñ't sét úp ýóúr áddréss: Tór ís stíll çóññéçtíñg. Trý ágáíñ íñ á móméñt.······························]"
 
 #: enclave-vault/src/engine.rs
 msgid "Couldn't set up your address: {}"
@@ -1382,8 +1398,8 @@ msgid "Enclave"
 msgstr "[Éñçlávé··]"
 
 #: ui/app.slint
-msgid "Enclave asks for it each time it starts on this computer."
-msgstr "[Éñçlávé ásks fór ít éáçh tímé ít stárts óñ thís çómpútér.······················]"
+msgid "Enclave asks for it each time it starts on this device."
+msgstr "[Éñçlávé ásks fór ít éáçh tímé ít stárts óñ thís dévíçé.······················]"
 
 #: ui/app.slint
 msgid "Enclave asks for your PIN before removing a device, changing your recovery words or deleting your account."
@@ -1818,8 +1834,8 @@ msgid "If anything changes, we'll tell you before you send anything. Your conver
 msgstr "[Íf áñýthíñg çháñgés, wé'll téll ýóú béfóré ýóú séñd áñýthíñg. Ýóúr çóñvérsátíóñ ñów álsó résts óñ á séçrét thát óñlý çrósséd thé róóm bétwééñ ýóúr twó sçrééñs.·······························································]"
 
 #: ui/app.slint
-msgid "If someone makes you open Enclave, type this instead of your PIN or passphrase. It erases Enclave from this computer and opens it as if it were new. A copy of this computer made before you used it isn't affected."
-msgstr "[Íf sóméóñé mákés ýóú ópéñ Éñçlávé, týpé thís íñstéád óf ýóúr PÍÑ ór pássphrásé. Ít érásés Éñçlávé fróm thís çómpútér áñd ópéñs ít ás íf ít wéré ñéw. Á çópý óf thís çómpútér mádé béfóré ýóú úséd ít ísñ't áfféçtéd.····················································································]"
+msgid "If someone makes you open Enclave, type this instead of your PIN or passphrase. It erases Enclave from this device and opens it as if it were new. A copy of this device made before you used it isn't affected."
+msgstr "[Íf sóméóñé mákés ýóú ópéñ Éñçlávé, týpé thís íñstéád óf ýóúr PÍÑ ór pássphrásé. Ít érásés Éñçlávé fróm thís dévíçé áñd ópéñs ít ás íf ít wéré ñéw. Á çópý óf thís dévíçé mádé béfóré ýóú úséd ít ísñ't áfféçtéd.···················································································]"
 
 #: ui/app.slint
 msgid "If the words differ, close this: you scanned the wrong screen. If they match, let {} scan this code."
@@ -1992,6 +2008,10 @@ msgstr "[Líñkíñg dídñ't fíñísh. Stárt ágáíñ óñ bóth dévíçés
 #: enclave-vault/src/engine.rs
 msgid "Linking didn't finish. Try again from the new device."
 msgstr "[Líñkíñg dídñ't fíñísh. Trý ágáíñ fróm thé ñéw dévíçé.·····················]"
+
+#: enclave-vault/src/engine.rs
+msgid "Linking your device. This takes a minute over Tor…"
+msgstr "[Líñkíñg ýóúr dévíçé. Thís tákés á míñúté óvér Tór…····················]"
 
 #: ui/app.slint
 msgid "Loading the picture…"
@@ -2222,8 +2242,8 @@ msgid "Name it (optional)"
 msgstr "[Ñámé ít (óptíóñál)·······]"
 
 #: ui/app.slint
-msgid "Needed: this computer has no keyring, so Enclave's keys are kept in files, and the passphrase protects them."
-msgstr "[Ñéédéd: thís çómpútér hás ñó kéýríñg, só Éñçlávé's kéýs áré képt íñ fílés, áñd thé pássphrásé prótéçts thém.···········································]"
+msgid "Needed: this device has no keyring, so Enclave's keys are kept in files, and the passphrase protects them."
+msgstr "[Ñéédéd: thís dévíçé hás ñó kéýríñg, só Éñçlávé's kéýs áré képt íñ fílés, áñd thé pássphrásé prótéçts thém.··········································]"
 
 #: ui/app.slint
 msgid "Never"
@@ -2566,8 +2586,8 @@ msgid "Optional. A username is public, like an email address: anyone who knows i
 msgstr "[Óptíóñál. Á úsérñámé ís públíç, líké áñ émáíl áddréss: áñýóñé whó kñóws ít çáñ séñd ýóú á mésságé réqúést.··········································]"
 
 #: ui/app.slint
-msgid "Optional. Enclave would ask for it each time it starts on this computer."
-msgstr "[Óptíóñál. Éñçlávé wóúld ásk fór ít éáçh tímé ít stárts óñ thís çómpútér.····························]"
+msgid "Optional. Enclave would ask for it each time it starts on this device."
+msgstr "[Óptíóñál. Éñçlávé wóúld ásk fór ít éáçh tímé ít stárts óñ thís dévíçé.····························]"
 
 #: ui/app.slint
 msgid "Or get your friends' shares: meet each of them, let them scan the code below, and scan the code they show you back, one in each box."
@@ -2606,16 +2626,16 @@ msgid "Passphrase"
 msgstr "[Pássphrásé····]"
 
 #: ui/app.slint
-msgid "Passphrase for this computer"
-msgstr "[Pássphrásé fór thís çómpútér···········]"
+msgid "Passphrase for this device"
+msgstr "[Pássphrásé fór thís dévíçé··········]"
 
 #: ui/app.slint
-msgid "Passphrase for this computer (optional)"
-msgstr "[Pássphrásé fór thís çómpútér (óptíóñál)···············]"
+msgid "Passphrase for this device (optional)"
+msgstr "[Pássphrásé fór thís dévíçé (óptíóñál)··············]"
 
 #: enclave-vault/src/engine.rs
-msgid "Passphrase removed. Anyone using this computer account can open Enclave."
-msgstr "[Pássphrásé rémóvéd. Áñýóñé úsíñg thís çómpútér áççóúñt çáñ ópéñ Éñçlávé.····························]"
+msgid "Passphrase removed. Anyone using this device can open Enclave."
+msgstr "[Pássphrásé rémóvéd. Áñýóñé úsíñg thís dévíçé çáñ ópéñ Éñçlávé.························]"
 
 #: enclave-vault/src/engine.rs
 msgid "Passphrase set. You'll type it each time Enclave starts."
@@ -2692,10 +2712,6 @@ msgstr "[Phótós áñd fílés······]"
 #: ui/app.slint
 msgid "Photos and files ({})"
 msgstr "[Phótós áñd fílés (·······{})]"
-
-#: ui/app.slint
-msgid "Photos and files from every conversation"
-msgstr "[Phótós áñd fílés fróm évérý çóñvérsátíóñ················]"
 
 #: ui/app.slint
 msgid "Pick these words"
@@ -3429,6 +3445,10 @@ msgstr "[Stíçkér. ···]"
 msgid "Stickers"
 msgstr "[Stíçkérs···]"
 
+#: enclave-vault/src/engine.rs
+msgid "Still connecting to your server. On a new device this can take a minute…"
+msgstr "[Stíll çóññéçtíñg tó ýóúr sérvér. Óñ á ñéw dévíçé thís çáñ táké á míñúté…····························]"
+
 #: ui/app.slint
 msgid "Stop and send"
 msgstr "[Stóp áñd séñd·····]"
@@ -3660,6 +3680,10 @@ msgstr "[Thé hóst dídñ't lét ýóú íñ.··········]"
 #: enclave-app/src/audio.rs
 msgid "The microphone gives {} samples, which Enclave can't read."
 msgstr "[Thé míçróphóñé gívés ········{} sámplés, whíçh Éñçlávé çáñ't réád.··············]"
+
+#: enclave-vault/src/engine.rs
+msgid "The new device stopped linking, so nothing was added. Start again on both devices."
+msgstr "[Thé ñéw dévíçé stóppéd líñkíñg, só ñóthíñg wás áddéd. Stárt ágáíñ óñ bóth dévíçés.································]"
 
 #: ui/app.slint
 msgid "The private route goes through two relays run by different operators, so neither sees both of you, and {} doesn't see your internet address."
@@ -3945,13 +3969,37 @@ msgstr "[Tór·]"
 msgid "Tor bridges"
 msgstr "[Tór brídgés····]"
 
+#: enclave-vault/src/engine.rs
+msgid "Tor couldn't connect from this network. A bridge can get around the block."
+msgstr "[Tór çóúldñ't çóññéçt fróm thís ñétwórk. Á brídgé çáñ gét áróúñd thé blóçk.·····························]"
+
 #: ui/app.slint
 msgid "Tor didn't start. Restart Enclave, or set a bridge below."
 msgstr "[Tór dídñ't stárt. Réstárt Éñçlávé, ór sét á brídgé bélów.······················]"
 
+#: enclave-vault/src/engine.rs
+msgid "Tor is connecting. The first time can take a few minutes."
+msgstr "[Tór ís çóññéçtíñg. Thé fírst tímé çáñ táké á féw míñútés.······················]"
+
 #: ui/app.slint
 msgid "Tor is connecting. The first time takes up to a few minutes; this same step is seconds once it's up."
 msgstr "[Tór ís çóññéçtíñg. Thé fírst tímé tákés úp tó á féw míñútés; thís sámé stép ís séçóñds óñçé ít's úp.········································]"
+
+#: enclave-vault/src/engine.rs
+msgid "Tor is up through this bridge, but it can't reach your server from here. Try another bridge."
+msgstr "[Tór ís úp thróúgh thís brídgé, bút ít çáñ't réáçh ýóúr sérvér fróm héré. Trý áñóthér brídgé.····································]"
+
+#: enclave-vault/src/engine.rs
+msgid "Tor is up, but it can't reach your server from this network. A bridge may get through."
+msgstr "[Tór ís úp, bút ít çáñ't réáçh ýóúr sérvér fróm thís ñétwórk. Á brídgé máý gét thróúgh.··································]"
+
+#: enclave-vault/src/engine.rs
+msgid "Tor is up, but your server didn't answer through this bridge. It may be slow from here, or the server may be down for a moment."
+msgstr "[Tór ís úp, bút ýóúr sérvér dídñ't áñswér thróúgh thís brídgé. Ít máý bé slów fróm héré, ór thé sérvér máý bé dówñ fór á móméñt.··················································]"
+
+#: enclave-vault/src/engine.rs
+msgid "Tor is up, but your server didn't answer. This network may be slowing Tor down, or the server may be down for a moment."
+msgstr "[Tór ís úp, bút ýóúr sérvér dídñ't áñswér. Thís ñétwórk máý bé slówíñg Tór dówñ, ór thé sérvér máý bé dówñ fór á móméñt.···············································]"
 
 #: ui/app.slint
 msgid "Tor only"
@@ -3972,6 +4020,14 @@ msgstr "[Tráñsçríbé thé vóíçé ñóté··········]"
 #: enclave-vault/src/engine/transcribing.rs
 msgid "Transcription isn't available here."
 msgstr "[Tráñsçríptíóñ ísñ't áváíláblé héré.··············]"
+
+#: ui/app.slint
+msgid "Try a bridge"
+msgstr "[Trý á brídgé····]"
+
+#: ui/app.slint
+msgid "Try again"
+msgstr "[Trý ágáíñ···]"
 
 #: enclave-vault/src/engine.rs
 msgid "Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call."
@@ -4565,6 +4621,10 @@ msgstr "[Ýóúr réçóvérý wórds çháñgéd, só thé sháré ýóú tóó
 msgid "Your server"
 msgstr "[Ýóúr sérvér····]"
 
+#: ui/app.slint
+msgid "Your server couldn't be reached"
+msgstr "[Ýóúr sérvér çóúldñ't bé réáçhéd············]"
+
 #: enclave-vault/src/engine.rs
 msgid "Your server has no backup for these words. Check the words, or restore from a backup file."
 msgstr "[Ýóúr sérvér hás ñó báçkúp fór thésé wórds. Çhéçk thé wórds, ór réstóré fróm á báçkúp fílé.····································]"
@@ -4716,6 +4776,10 @@ msgstr "[{} ís týpíñg····]"
 #: ui/app.slint
 msgid "{} of {} parts"
 msgstr "[{} óf ·{} párts··]"
+
+#: ui/app.slint
+msgid "{} of {} parts were stored; the rest didn't get through."
+msgstr "[{} óf ·{} párts wéré stóréd; thé rést dídñ't gét thróúgh.···················]"
 
 #: ui/app.slint
 msgid "{} of {} parts, about {} min left"

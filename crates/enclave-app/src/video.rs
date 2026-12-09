@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-type Tx = tokio::sync::mpsc::UnboundedSender<Cmd>;
+type Tx = crate::view::To;
 /// A camera frame: width, height, RGB.
 type Frame = (u32, u32, Vec<u8>);
 

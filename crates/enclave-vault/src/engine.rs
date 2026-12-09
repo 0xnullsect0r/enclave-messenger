@@ -18,10 +18,12 @@ use std::sync::Arc;
 mod call_links;
 mod calling;
 mod group_calling;
+mod line;
 mod stories;
 mod transcribing;
 mod videos;
 mod web;
+use line::{Commands, Line};
 use std::time::Duration;
 use tokio::sync::mpsc;
 
@@ -41,6 +43,20 @@ const MIXNET_RETRY: u64 = 60;
 /// Failed sync rounds in a row (about a minute) before the backup route
 /// is offered.
 const OFFER_BACKUP_AFTER: u32 = 20;
+/// How long netd is waited for to say how Tor is doing: with a mixnet
+/// client netd answers nothing until Tor is up, and whatever waited on
+/// that here held every command from the window.
+const TOR_ASK: Duration = Duration::from_secs(1);
+
+/// Rounds to let pass before the once-a-day work is begun again when it
+/// was set aside for what the window asked for (about five minutes).
+const DAILY_AGAIN: u64 = 100;
+
+/// Whether a request was set aside for what the window asked for
+/// (`line.rs`): nothing is the matter with the network.
+fn set_aside(e: Option<&CoreError>) -> bool {
+    matches!(e, Some(CoreError::Net(enclave_net::NetError::SetAside)))
+}
 
 /// Where the account lives.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -319,6 +335,9 @@ struct Engine {
     voice: HashMap<(String, u64), (u32, Vec<u8>)>,
     /// Voice-note transcription: the model's download, the model.
     transcription: transcribing::Transcription,
+    /// The account's line to its servers (`line.rs`): what the client
+    /// holds, whatever network is started under it.
+    line: Arc<Line>,
     transport: Arc<dyn Transport>,
     /// Ordinary web fetches (`web.rs`): through `transport` but for a
     /// test's stand-in.
@@ -379,6 +398,12 @@ struct Engine {
     /// The day release updates were last checked (0: check at the next
     /// sync).
     update_day: u64,
+    /// The round the once-a-day work is begun again at, after it was set
+    /// aside for the window ([`Engine::sync`]).
+    daily_again: u64,
+    /// Commands handled so far ([`Snapshot::handled`]): the window waits
+    /// for the vault until it reaches what it sent.
+    handled: u32,
     /// What the last check found.
     update: Option<enclave_core::UpdateStatus>,
     /// What "Verify this build" found.
@@ -484,10 +509,31 @@ struct Engine {
     /// How the fast lane is doing (netd says so): 0 none set, 1 a front
     /// answered, 2 the onion route answered for it.
     fast_lane: u8,
+    /// netd didn't answer when last asked how Tor is doing
+    /// ([`Engine::check_tor`]): it is bringing Tor up, and answers nothing
+    /// until then.
+    netd_silent: bool,
     /// The bridges netd started with, and what is set now.
     bridges_at_start: String,
     bridges: String,
     bridges_error: String,
+    /// Setting the account up again once the network works (a bridge set):
+    /// the name and passphrase of the last [`Cmd::Create`] that didn't
+    /// finish. Cleared once it has, and on the way out of memory.
+    setup_name: String,
+    setup_pass: zeroize::Zeroizing<String>,
+    /// Setting up stopped because the server couldn't be reached, though
+    /// Tor is up ([`Snapshot::setup_unreached`]).
+    setup_unreached: bool,
+    /// Setting up may start over by itself once more ([`Engine::setup`]):
+    /// once for each try of the person's.
+    setup_again: bool,
+    /// How far the setup's step in parts is, or stopped: parts done and
+    /// in all ([`Snapshot::setup_part`]).
+    setup_done: (u32, u32),
+    /// Linking this device stopped because Tor is blocked here: it goes on
+    /// once the network is started again with a bridge.
+    join_blocked: bool,
     /// The call in progress, and how the last one ended (shown briefly).
     call: Option<calling::Call>,
     call_ended: Option<(enclave_ipc::CallView, std::time::Instant)>,
@@ -523,6 +569,12 @@ const SETUP_STEP_TEXT: [&str; enclave_ipc::SETUP_STEPS as usize] = [
     "Saving your profile on this device…",
 ];
 
+/// Why nothing reached a server: netd says Tor is blocked on this network
+/// (censorship mode, `docs/09-transport.md` §7). Said when the account's
+/// setup or linking this device stops for it.
+const TOR_BLOCKED: &str =
+    "Tor couldn't connect from this network. A bridge can get around the block.";
+
 /// A phone: the fingerprint (with the phone's own screen lock behind it)
 /// is the app lock, no PIN needed.
 const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
@@ -531,6 +583,19 @@ const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 /// didn't open.
 const OPEN_TRIES: u32 = 20;
 const OPEN_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// How often how Tor is doing is asked while the account is set up, for
+/// the line under the bar ([`Engine::setup`]).
+const SETUP_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// How long the account's setup waits for Tor to come up before its first
+/// request ([`Engine::wait_for_tor`]): what netd gives Tor (360 s, bridged
+/// or not), and a little more.
+const SETUP_TOR_WAIT: std::time::Duration = std::time::Duration::from_secs(390);
+
+/// A step of the setup that failed sooner than this was refused at once:
+/// nothing was tried that starting over would change ([`Engine::setup`]).
+const SETUP_INSTANT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Run the engine on a thread of this process (where a separate vault
 /// process is not available). Returns the command sender and output receiver.
@@ -1188,9 +1253,10 @@ pub async fn run(mode: Mode, rx: mpsc::UnboundedReceiver<Cmd>, out: mpsc::Unboun
 pub async fn run_with(
     mode: Mode,
     helpers: Helpers,
-    mut rx: mpsc::UnboundedReceiver<Cmd>,
+    rx: mpsc::UnboundedReceiver<Cmd>,
     out: mpsc::UnboundedSender<Out>,
 ) {
+    let commands = Commands::new(rx);
     let mut shaper: Option<Arc<ShapedTransport>> = None;
     let web = helpers.web.clone();
     let (transport, server, kt): (Arc<dyn Transport>, Option<ServerId>, _) = match &mode {
@@ -1276,6 +1342,8 @@ pub async fn run_with(
         Mode::Demo => false,
     };
     let (call_tx, mut call_rx) = mpsc::unbounded_channel();
+    let line = Arc::new(Line::new(transport, Arc::clone(&commands)));
+    let transport: Arc<dyn Transport> = line.clone();
     let mut e = Engine {
         mode,
         media: helpers
@@ -1289,6 +1357,7 @@ pub async fn run_with(
         shaper,
         round: 0,
         web: web.unwrap_or_else(|| Arc::clone(&transport)),
+        line,
         transport,
         server: server.unwrap_or_default(),
         listed: Vec::new(),
@@ -1320,6 +1389,8 @@ pub async fn run_with(
         list,
         list_day: 0,
         update_day: 0,
+        daily_again: 0,
+        handled: 0,
         update: None,
         build_check: String::new(),
         joining: None,
@@ -1375,9 +1446,16 @@ pub async fn run_with(
         tor_blocked: false,
         tor_state: 0,
         fast_lane: 0,
+        netd_silent: false,
         bridges_at_start: String::new(),
         bridges: String::new(),
         bridges_error: String::new(),
+        setup_name: String::new(),
+        setup_pass: zeroize::Zeroizing::new(String::new()),
+        setup_unreached: false,
+        setup_again: true,
+        setup_done: (0, 0),
+        join_blocked: false,
         call: None,
         call_ended: None,
         call_tx,
@@ -1456,26 +1534,32 @@ pub async fn run_with(
         e.bridges_at_start = b.clone();
         e.bridges = b;
     }
-    e.check_tor().await;
-    e.ensure_mixnet().await;
+    // Nothing is asked of netd here: with a mixnet client it answers
+    // nothing until Tor is up, and until it answered the window's first
+    // "where is everything" waited ("Opening Enclave…" for as long as Tor
+    // took). The first tick asks, and starts the mixnet client.
     let mut tick = tokio::time::interval(TICK);
     let mut ticks: u64 = 0;
     loop {
         tokio::select! {
+            // What the window asked for goes first when both are ready.
+            biased;
             ev = call_rx.recv() => {
                 if let Some(ev) = ev {
                     e.on_call_event(ev).await;
                     e.push();
                 }
             }
-            cmd = rx.recv() => {
+            cmd = std::future::poll_fn(|cx| commands.poll(cx)) => {
                 let Some(cmd) = cmd else { return };
-                // Keystrokes and the microphone change nothing the window
-                // shows.
-                let quiet = matches!(cmd, Cmd::Typing(..) | Cmd::CallMic(_) | Cmd::CallFrame(..));
+                let quiet = cmd.quiet();
+                e.handled = e.handled.wrapping_add(1);
                 e.handle(cmd).await;
                 if !quiet {
                     e.push();
+                    // Pictures wait for the next thing asked for, as they
+                    // do on a tick.
+                    let _rounding = Arc::clone(&e.line).rounding();
                     e.load_media().await;
                 }
             }
@@ -1488,18 +1572,33 @@ pub async fn run_with(
                     eprintln!("enclave-vault: every netd stopped; asking to be started again");
                     std::process::exit(crate::RESTART);
                 }
-                // Now and then: is Tor up (or blocked, so bridges may help)?
-                if ticks.is_multiple_of(20) {
+                // Now and then (the first tick too, and every tick while
+                // netd is silent): is Tor up (or blocked, so bridges may
+                // help)?
+                if ticks == 1 || ticks.is_multiple_of(20) || e.netd_silent {
                     e.check_tor().await;
                     e.push();
                 }
-                e.ensure_mixnet().await;
                 if e.idle_lock_due() {
                     e.lock_now();
                     e.push();
                 }
                 e.call_upkeep().await;
+                // netd answers nothing until Tor is up: a request begun
+                // now would hold the engine until Tor is, and the window's
+                // commands with it. Asked again next tick.
+                if e.netd_silent {
+                    continue;
+                }
+                // Set aside for what the window asked for, as the round is.
+                let _rounding = Arc::clone(&e.line).rounding();
+                e.ensure_mixnet(true).await;
+                drop(_rounding);
                 if e.client.is_some() {
+                    // A request is set aside once the window asks for
+                    // something: that goes first, and the round goes on at
+                    // the next tick.
+                    let _rounding = Arc::clone(&e.line).rounding();
                     e.sync().await;
                     e.lan_upkeep();
                     e.push();
@@ -2015,9 +2114,13 @@ impl Engine {
         if self.pin_locked && !matches!(cmd, Cmd::Unlock(_) | Cmd::UnlockBiometric(_)) {
             return;
         }
-        // Setting up, restoring and linking need the mixnet.
-        if matches!(cmd, Cmd::Create(..) | Cmd::Restore(..)) || self.client.is_some() {
-            self.ensure_mixnet().await;
+        // Setting up, restoring and linking need the mixnet. Nothing is
+        // asked of netd while it is silent (Tor not up): the request would
+        // hold the command until Tor is; the tick starts the mixnet.
+        if !self.netd_silent
+            && (matches!(cmd, Cmd::Create(..) | Cmd::Restore(..)) || self.client.is_some())
+        {
+            self.ensure_mixnet(false).await;
         }
         // Transfers the spec counts as bulk (account setup, files, history,
         // joins, restore): disclosed bursts, except in Maximum.
@@ -2086,61 +2189,19 @@ impl Engine {
                 if !self.has_server() || self.client.is_some() {
                     return;
                 }
-                // A failure from an earlier try no longer applies.
-                self.status.clear();
-                let name = name.trim().to_string();
-                let protect = !passphrase.is_empty() && matches!(self.mode, Mode::Server { .. });
-                // Each step as it starts, so the minute it can take over
-                // Tor doesn't look frozen: the window as it is, with the
-                // step and what it is doing.
-                let shown = std::sync::Mutex::new((self.snapshot(), None));
-                let out = self.out.clone();
-                let progress = move |step: u8, part: u32, parts: u32| {
-                    if let Ok(mut g) = shown.lock() {
-                        let (s, began) = &mut *g;
-                        // The time left, at the pace of the parts so far
-                        // (from when the step began).
-                        let now = std::time::Instant::now();
-                        if part == 0 {
-                            *began = Some(now);
-                        }
-                        s.setup_part = part;
-                        s.setup_parts = parts;
-                        s.setup_left = match (*began, part) {
-                            (Some(t), 1..) => {
-                                let per = now.duration_since(t).as_secs_f64() / f64::from(part);
-                                (per * f64::from(parts.saturating_sub(part))).ceil() as u32
-                            }
-                            _ => 0,
-                        };
-                        s.setup_step = step;
-                        s.status = SETUP_STEP_TEXT
-                            .get(usize::from(step.saturating_sub(1)))
-                            .copied()
-                            .unwrap_or_default()
-                            .into();
-                        let _ = out.send(Out::Snapshot(Box::new(s.clone())));
-                    }
-                };
-                match Client::create_with_progress(
-                    self.options(Some(&passphrase)),
-                    Arc::clone(&self.transport),
-                    self.server,
-                    &name,
-                    &progress,
-                )
-                .await
-                {
-                    Ok((mut c, _words)) => {
-                        self.configure(&mut c);
-                        self.client = Some(c);
-                        self.passphrase_set = protect;
-                        if matches!(self.mode, Mode::Demo) {
-                            self.start_demo().await;
-                        }
-                    }
-                    Err(err) => self.status = format!("Couldn't set up your address: {err}"),
+                self.setup_name = name.trim().to_string();
+                self.setup_pass = zeroize::Zeroizing::new(passphrase);
+                self.setup_again = true;
+                self.setup().await;
+            }
+            Cmd::ResumeSetup => {
+                // What stopped it changed (a bridge set): the same name and
+                // passphrase, so nobody types them again.
+                if self.setup_name.is_empty() || self.client.is_some() {
+                    return;
                 }
+                self.setup_again = true;
+                self.setup().await;
             }
             Cmd::SaveBackup(media) => {
                 if let Some(c) = self.client.as_mut() {
@@ -2428,7 +2489,7 @@ impl Engine {
             }
             Cmd::Wake => {
                 if self.client.is_some() {
-                    self.ensure_mixnet().await;
+                    self.ensure_mixnet(false).await;
                     self.sync().await;
                 }
             }
@@ -3389,6 +3450,11 @@ impl Engine {
                 // The code comes from the server, over Tor: seconds, said so.
                 self.status = "Getting a link code from your server…".into();
                 self.push();
+                // Tor first, when it is still coming up, as setting up an
+                // account does: through a bridge that takes minutes, longer
+                // than the request waits for it.
+                self.wait_for_tor(false).await;
+                self.status = "Getting a link code from your server…".into();
                 self.start_join().await;
             }
             Cmd::RevealWords(on) => self.reveal_words = on,
@@ -3479,7 +3545,8 @@ impl Engine {
                             self.status = if new.is_some() {
                                 "Passphrase set. You'll type it each time Enclave starts.".into()
                             } else {
-                                "Passphrase removed. Anyone using this computer account can open Enclave.".into()
+                                "Passphrase removed. Anyone using this device can open Enclave."
+                                    .into()
                             };
                             self.effect(Effect::PassphraseChanged);
                         }
@@ -3639,6 +3706,7 @@ impl Engine {
             Cmd::CancelJoin => {
                 let joining = self.joining.take();
                 self.join_waiting = false;
+                self.join_blocked = false;
                 self.join_code.clear();
                 self.join_words.clear();
                 self.status.clear();
@@ -4081,6 +4149,12 @@ impl Engine {
                         Err(why) => self.bridges_error = why,
                     }
                 }
+                // netd keeps the bridges it started with, and Tor reads
+                // them only when it starts: the network starts again with
+                // these, where that can be done from here.
+                if self.bridges_error.is_empty() && matches!(self.mode, Mode::Server { .. }) {
+                    self.network_again().await;
+                }
             }
             Cmd::BackupRoute(on) => {
                 let maximum = self
@@ -4172,18 +4246,26 @@ impl Engine {
                 self.busy = false;
             }
             Cmd::LinkPick(i) => {
-                if let (Some(offer), Some(c)) = (self.link_offer.take(), self.client.as_mut()) {
+                if let Some(offer) = self.link_offer.take() {
                     self.busy = true;
-                    self.link_status = match c.link_confirm(offer, i.max(0) as usize).await {
-                        Ok(()) => "Linked. Your new device will finish setting up in a moment.".into(),
-                        Err(CoreError::Crypto) => {
-                            "Those words don't match, so nothing was linked. If you didn't start this, someone may be trying to get into your account.".into()
-                        }
-                        Err(CoreError::Link(enclave_core::LinkError::Cancelled)) => {
-                            CANCELLED_THERE.into()
-                        }
-                        Err(_) => "Linking didn't finish. Try again from the new device.".into(),
-                    };
+                    // Round trips over Tor follow (the device list, then the
+                    // account's package): said at once, or the words just
+                    // picked would seem to have done nothing.
+                    self.link_status = "Linking your device. This takes a minute over Tor…".into();
+                    self.push();
+                    if let Some(c) = self.client.as_mut() {
+                        self.link_status =
+                            match c.link_confirm(offer, i.max(0) as usize).await {
+                                Ok(()) => "Linked. Your new device will finish setting up in a moment.".into(),
+                                Err(CoreError::Crypto) => {
+                                    "Those words don't match, so nothing was linked. If you didn't start this, someone may be trying to get into your account.".into()
+                                }
+                                Err(CoreError::Link(enclave_core::LinkError::Cancelled)) => {
+                                    CANCELLED_THERE.into()
+                                }
+                                Err(_) => "Linking didn't finish. Try again from the new device.".into(),
+                            };
+                    }
                     self.busy = false;
                 }
             }
@@ -4199,6 +4281,8 @@ impl Engine {
     /// Ask the server for a link code. Unreachable (Tor still starting
     /// after a fresh open): keep the spinner and let the clock try again,
     /// instead of an error the person has to answer by tapping again.
+    /// Unreachable because the network blocks Tor: say so and stop, since
+    /// trying again can't change it (a bridge can).
     async fn start_join(&mut self) {
         match enclave_core::LinkingDevice::start(
             self.options(None),
@@ -4209,19 +4293,315 @@ impl Engine {
         {
             Ok(l) => {
                 self.join_waiting = false;
+                self.join_blocked = false;
                 self.join_code = l.code();
                 self.joining = Some(l);
                 self.status = "Waiting for your other device…".into();
             }
             Err(CoreError::Net(_)) => {
-                self.join_waiting = true;
-                self.status = "Still connecting to your server. On a new device this can take a minute…".into();
+                self.check_tor().await;
+                if self.tor_blocked {
+                    self.join_waiting = false;
+                    self.join_blocked = true;
+                    self.status = TOR_BLOCKED.into();
+                } else {
+                    self.join_waiting = true;
+                    self.status =
+                        "Still connecting to your server. On a new device this can take a minute…"
+                            .into();
+                }
             }
             Err(_) => {
                 self.join_waiting = false;
                 self.status = "Couldn't start linking. Try again.".into();
             }
         }
+    }
+
+    /// Set the account up with [`Self::setup_name`] and [`Self::setup_pass`]
+    /// (what the window gave for [`Cmd::Create`]). Each step as it starts,
+    /// so the minute it can take over Tor doesn't look frozen: the window as
+    /// it is, with the step and what it is doing, and how Tor is doing.
+    ///
+    /// A step that failed on the network after a real try (not at once:
+    /// [`SETUP_INSTANT`]) gets one more, by itself, with Tor started over.
+    async fn setup(&mut self) {
+        // A failure from an earlier try no longer applies.
+        let unreached = self.setup_unreached;
+        self.status.clear();
+        self.setup_unreached = false;
+        self.setup_done = (0, 0);
+        // Tor first, when it is still coming up: through a bridge the first
+        // time takes minutes, longer than a request waits for it.
+        self.wait_for_tor(unreached).await;
+        if self.tor_blocked {
+            // No key is made: no step that needs the server can go.
+            self.status = format!("Couldn't set up your address: {TOR_BLOCKED}");
+            return;
+        }
+        let protect = !self.setup_pass.is_empty() && matches!(self.mode, Mode::Server { .. });
+        let shown = std::sync::Arc::new(std::sync::Mutex::new((self.snapshot(), None)));
+        let out = self.out.clone();
+        let progress = {
+            let shown = Arc::clone(&shown);
+            let out = out.clone();
+            move |step: u8, part: u32, parts: u32| {
+                if let Ok(mut g) = shown.lock() {
+                    let (s, began) = &mut *g;
+                    // The time left, at the pace of the parts so far
+                    // (from when the step began).
+                    let now = std::time::Instant::now();
+                    if part == 0 {
+                        *began = Some(now);
+                    }
+                    s.setup_part = part;
+                    s.setup_parts = parts;
+                    s.setup_left = match (*began, part) {
+                        (Some(t), 1..) => {
+                            let per = now.duration_since(t).as_secs_f64() / f64::from(part);
+                            (per * f64::from(parts.saturating_sub(part))).ceil() as u32
+                        }
+                        _ => 0,
+                    };
+                    s.setup_step = step;
+                    s.status = SETUP_STEP_TEXT
+                        .get(usize::from(step.saturating_sub(1)))
+                        .copied()
+                        .unwrap_or_default()
+                        .into();
+                    let _ = out.send(Out::Snapshot(Box::new(s.clone())));
+                }
+            }
+        };
+        let pass = self.setup_pass.as_str();
+        let made = {
+            let making = Client::create_with_progress(
+                self.options(Some(pass)),
+                Arc::clone(&self.transport),
+                self.server,
+                &self.setup_name,
+                &progress,
+            );
+            tokio::pin!(making);
+            loop {
+                tokio::select! {
+                    r = &mut making => break r,
+                    // How Tor is doing meanwhile ([`Self::check_tor`] runs
+                    // between commands only): the window's line about Tor
+                    // follows it.
+                    s = async {
+                        tokio::time::sleep(SETUP_POLL).await;
+                        tokio::time::timeout(TOR_ASK, self.transport.tor_status()).await
+                    } => {
+                        // Netd answering nothing is bringing Tor up.
+                        let s = s.ok().and_then(|r| r.ok()).unwrap_or(3);
+                        if s != self.tor_state {
+                            self.tor_state = s;
+                            // The window as the step has it, not as it was
+                            // before the step began.
+                            if let Ok(mut g) = shown.lock() {
+                                g.0.tor_state = s;
+                                self.setup_done = (g.0.setup_part, g.0.setup_parts);
+                                let _ = out.send(Out::Snapshot(Box::new(g.0.clone())));
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        // The step's parts, for the window if it stopped in them.
+        self.setup_done = shown
+            .lock()
+            .map(|g| (g.0.setup_part, g.0.setup_parts))
+            .unwrap_or((0, 0));
+        match made {
+            Ok((mut c, _words)) => {
+                self.configure(&mut c);
+                self.client = Some(c);
+                self.passphrase_set = protect;
+                self.setup_name.clear();
+                self.setup_pass.clear();
+                if matches!(self.mode, Mode::Demo) {
+                    self.start_demo().await;
+                }
+            }
+            Err(err) => {
+                // Why, in words: the network blocks Tor (a bridge gets
+                // around it), Tor is still coming up (try again), the
+                // server couldn't be reached (the bridge settings are
+                // offered here: the network may be slowing Tor down), or
+                // what went wrong. How Tor is doing says which (the error
+                // carries netd's reason at its end, in words of its own).
+                self.check_tor().await;
+                // Tor refused the request sooner than a try takes: it
+                // does, once one to the service failed, for a good while
+                // (it asks the directories for the service no more), so
+                // the retries in the step got nothing. Through a slow
+                // bridge that first failure is the network's, and Tor
+                // started over does ask: once more, by itself.
+                let refused = shown
+                    .lock()
+                    .is_ok_and(|g| g.1.is_some_and(|t| t.elapsed() < SETUP_INSTANT));
+                if self.setup_again
+                    && !refused
+                    && !self.tor_blocked
+                    && matches!(err, CoreError::Net(_))
+                    && !matches!(self.tor_state, 3 | 4)
+                {
+                    self.setup_again = false;
+                    self.setup_unreached = false;
+                    self.setup_done = (0, 0);
+                    if self.restart_network() {
+                        Box::pin(self.setup()).await;
+                        return;
+                    }
+                }
+                self.status = if self.tor_blocked {
+                    format!("Couldn't set up your address: {TOR_BLOCKED}")
+                } else if !matches!(err, CoreError::Net(_)) {
+                    format!("Couldn't set up your address: {err}")
+                } else if matches!(self.tor_state, 3 | 4) {
+                    "Couldn't set up your address: Tor is still connecting. Try again in a moment."
+                        .into()
+                } else {
+                    self.setup_unreached = true;
+                    if refused {
+                        // Tor said at once that it can't: nothing slow,
+                        // and nothing of the server's.
+                        if self.bridges.is_empty() {
+                            "Tor is up, but it can't reach your server from this network. A bridge may get through.".into()
+                        } else {
+                            "Tor is up through this bridge, but it can't reach your server from here. Try another bridge.".into()
+                        }
+                    } else if self.bridges.is_empty() {
+                        "Tor is up, but your server didn't answer. This network may be slowing Tor down, or the server may be down for a moment.".into()
+                    } else {
+                        "Tor is up, but your server didn't answer through this bridge. It may be slow from here, or the server may be down for a moment.".into()
+                    }
+                };
+            }
+        }
+    }
+
+    /// Wait for Tor to come up before the setup's first request, saying so
+    /// ([`SETUP_TOR_WAIT`] at most): through a bridge the first time takes
+    /// minutes, longer than a request waits for it. Tor starts over first
+    /// when the last try found it blocked, or couldn't get through with it
+    /// (`unreached`): netd stays with blocked, and Tor, having failed to
+    /// reach the service, asks its directories for it no more for a quarter
+    /// of an hour; a fresh one does (and one on a network that changed gets
+    /// through). Where it can; blocked afresh, a bridge is for the person
+    /// to choose.
+    async fn wait_for_tor(&mut self, unreached: bool) {
+        let by = tokio::time::Instant::now() + SETUP_TOR_WAIT;
+        let mut first = true;
+        loop {
+            // Netd answering nothing is bringing Tor up: connecting.
+            let s = tokio::time::timeout(TOR_ASK, self.transport.tor_status())
+                .await
+                .ok()
+                .and_then(|r| r.ok())
+                .unwrap_or(3);
+            if first {
+                first = false;
+                if (s == 2 || unreached) && self.restart_network() {
+                    continue;
+                }
+            }
+            self.tor_state = s;
+            self.tor_blocked = s == 2;
+            if !matches!(s, 3 | 4) {
+                if !self.status.is_empty() {
+                    self.status.clear();
+                    self.push();
+                }
+                return;
+            }
+            self.status = if s == 4 {
+                "Another copy of Enclave is using Tor on this profile. This one continues when it closes.".into()
+            } else {
+                "Tor is connecting. The first time can take a few minutes.".into()
+            };
+            self.push();
+            if tokio::time::Instant::now() >= by {
+                return;
+            }
+            tokio::time::sleep(SETUP_POLL).await;
+        }
+    }
+
+    /// Bridges were set (or turned off). netd keeps the ones it started
+    /// with, and Tor reads bridges only when it starts: so the network is
+    /// started again where that can be done from here, and what waited for
+    /// it goes on, the account's setup or linking this device. A vault
+    /// process of its own can't start programs once confined: the window
+    /// then says to restart Enclave ([`Snapshot::bridges_restart`]).
+    async fn network_again(&mut self) {
+        if self.bridges == self.bridges_at_start || !self.restart_network() {
+            return;
+        }
+        self.bridges_at_start = self.bridges.clone();
+        self.status.clear();
+        if !self.setup_name.is_empty() && self.client.is_none() {
+            // Its progress shows each step from here; the network was
+            // started again already.
+            self.setup_unreached = false;
+            self.setup_again = true;
+            self.setup().await;
+        } else if self.join_blocked {
+            self.join_blocked = false;
+            self.join_waiting = true;
+            self.status =
+                "Still connecting to your server. On a new device this can take a minute…".into();
+        } else {
+            self.status = "Connecting to Tor with the new bridge settings…".into();
+        }
+    }
+
+    /// Start netd again for [`Self::mode`], with the bridges now set, and
+    /// use it from here on: what held the old one (a link in progress) lets
+    /// go of it, and it is stopped ([`crate::netd::stop_all`]): its pipes
+    /// close, so it goes, and its tord with it, which lets go of Tor's
+    /// state directory for the next one. Whether it could: only where the
+    /// vault isn't confined (a phone, where it is a thread of the app's
+    /// process).
+    fn restart_network(&mut self) -> bool {
+        if crate::standalone() {
+            return false;
+        }
+        let Mode::Server { shaping, home, .. } = &self.mode else {
+            return false;
+        };
+        let servers: Vec<ServerId> = home.iter().map(|h| h.0).collect();
+        // What still holds the old netd lets go of it.
+        self.joining = None;
+        self.link_offer = None;
+        crate::netd::stop_all();
+        let Some(net) = crate::helpers::start_netd(&self.mode) else {
+            return false;
+        };
+        let t: Arc<dyn Transport> = if *shaping {
+            let s = ShapedTransport::start(net, Shaping::On(Profile::Foreground), servers);
+            self.shaper = Some(Arc::clone(&s));
+            s
+        } else {
+            net
+        };
+        // The line stays what the account's client holds; netd's transport
+        // under it is the new one's (they used to keep the stopped one, and
+        // the account stayed offline until Enclave was started again).
+        self.line.swap(t);
+        // The routes to the listed servers were given to the old netd as
+        // the list was read: the new one starts without them.
+        self.load_list();
+        // And with the privacy setting as the profile has it.
+        self.transport.use_fallback(self.backup_route);
+        self.apply_privacy();
+        self.tor_state = 3;
+        self.tor_blocked = false;
+        // The new netd answers nothing until its Tor is up.
+        self.netd_silent = true;
+        true
     }
 
     /// Advance linking this device: words to show, then the account.
@@ -4447,10 +4827,23 @@ impl Engine {
     /// it), 3 starting, 4 waiting for another copy of Enclave, 5 failed —
     /// and how the consented fast lane is (RFC 0011): 0 none set, 1 a
     /// front answered, 2 the onion route answered for it.
+    ///
+    /// Waited for no longer than [`TOR_ASK`]: with a mixnet client netd
+    /// answers nothing until Tor is up, and then Tor is said to be
+    /// connecting and netd silent ([`Engine::netd_silent`]).
     async fn check_tor(&mut self) {
         if matches!(self.mode, Mode::Server { .. }) {
-            self.tor_state = self.transport.tor_status().await.unwrap_or(0);
+            let asked = tokio::time::timeout(TOR_ASK, self.transport.tor_status()).await;
+            self.netd_silent = asked.is_err();
+            self.tor_state = match asked {
+                Ok(Ok(s)) => s,
+                Ok(Err(_)) => 0,
+                Err(_) => 3,
+            };
             self.tor_blocked = self.tor_state == 2;
+            if self.netd_silent {
+                return;
+            }
             let was = self.fast_lane;
             self.fast_lane = self.transport.fast_status().await.unwrap_or(0);
             // A lane that was carrying and stopped: say so once, in the
@@ -4469,7 +4862,14 @@ impl Engine {
     /// from a wallet held here and handed to the profile once it exists. A
     /// locked profile waits for its passphrase. Without a credential gate
     /// in the server list it connects without tickets.
-    async fn ensure_mixnet(&mut self) {
+    /// Make sure the mixnet client is connected, buying a book of tickets
+    /// first if few are left. The engine's round waits for the connect and
+    /// learns how it ended (`wait`); a command's handling asks for neither
+    /// the purchase nor a wait for the connect (as long as the network
+    /// takes: the window's tap isn't held by them), and what the command
+    /// asks over the mixnet waits for the connect itself. An account being
+    /// made has no tickets to reach its server with: it buys and waits.
+    async fn ensure_mixnet(&mut self, wait: bool) {
         if !matches!(self.mode, Mode::Server { .. }) {
             return;
         }
@@ -4488,7 +4888,11 @@ impl Engine {
             self.mixnet_up = true;
             return;
         }
+        let made = self.client.is_some();
+        self.line.wait_for_connect(wait || !made);
         let result = match self.client.as_mut() {
+            // What is left, no purchase (a request).
+            Some(c) if !wait => c.connect_mixnet().await.map(|_| ()),
             Some(c) => c.start_mixnet().await,
             None => {
                 let gate = self
@@ -4509,8 +4913,16 @@ impl Engine {
                 r
             }
         };
+        self.line.wait_for_connect(true);
+        // Asked for by a command, an account made: the round says how the
+        // connect ended.
+        if !wait && made {
+            return;
+        }
         match result {
             Ok(()) => self.mixnet_up = true,
+            // Set aside for what the window asked for: the next tick again.
+            Err(e) if set_aside(Some(&e)) => {}
             Err(e) => {
                 eprintln!("enclave-vault: mixnet: {e}");
                 self.status =
@@ -4586,43 +4998,6 @@ impl Engine {
         if let Some(c) = self.client.as_ref() {
             self.server = c.home_server();
         }
-        // Once a day: a newer server list from the home server, if any.
-        let day = self.transport.now() / 86_400;
-        if self.foundation.is_some()
-            && day != self.list_day
-            && let Some(c) = self.client.as_mut()
-        {
-            self.list_day = day;
-            match c.refresh_server_list().await {
-                Ok(_) | Err(CoreError::Server(enclave_rpc::api::Status::NotFound)) => {}
-                Err(e) => eprintln!("enclave-vault: server list: {e}"),
-            }
-            // And the home server's descriptor: an onion (or Nym) address
-            // that moved since the list was built is learned here, not at
-            // the next list (RFC 0010).
-            let home = c.home_server();
-            if let Err(e) = c.fetch_descriptor(&home).await {
-                eprintln!("enclave-vault: server descriptor: {e}");
-            }
-        }
-        // Once a day: release updates the home server relays, checked
-        // against the root built in (docs/19-ops.md §1.3).
-        if let Some(root) = crate::built::UPDATE_ROOT
-            && day != self.update_day
-            && let Some(c) = self.client.as_mut()
-        {
-            self.update_day = day;
-            match c.check_updates(root, env!("CARGO_PKG_VERSION")).await {
-                Ok(Some(u)) => self.update = Some(u),
-                Ok(None) => {}
-                Err(e) => eprintln!("enclave-vault: updates: {e}"),
-            }
-            // The newest bundle checked (this time or before), for the
-            // window's updater.
-            if let Ok(Some((b, _))) = c.update_bundle(root) {
-                let _ = self.out.send(Out::UpdateBundle(b.encode()));
-            }
-        }
         // 30 days below a release's minimum version: no more receiving
         // until Enclave is updated (docs/19-ops.md §4).
         if let Some(c) = self.client.as_ref()
@@ -4645,6 +5020,7 @@ impl Engine {
             && round % TICKET_UPKEEP_ROUNDS == TICKET_UPKEEP_ROUNDS - 1
             && let Some(c) = self.client.as_mut()
             && let Err(e) = c.upkeep_tickets().await
+            && !set_aside(Some(&e))
         {
             eprintln!("enclave-vault: mixnet tickets: {e}");
         }
@@ -4660,6 +5036,7 @@ impl Engine {
             // route's offer).
             let result_kind = match &result {
                 Ok(_) => Some(true),
+                Err(e) if set_aside(Some(e)) => None,
                 Err(CoreError::Net(_)) => Some(false),
                 Err(_) => None,
             };
@@ -4826,6 +5203,9 @@ impl Engine {
                         let _ = c.mark_group_read(&g);
                     }
                 }
+                // Set aside for what the window asked for: nothing is the
+                // matter, and the round goes on at the next tick.
+                Err(e) if set_aside(Some(&e)) => {}
                 Err(_) => self.status = "Offline. Messages will send when you're back.".into(),
             }
             match result_kind {
@@ -4835,6 +5215,59 @@ impl Engine {
                 }
                 Some(false) => self.net_failures = self.net_failures.saturating_add(1),
                 None => {}
+            }
+        }
+        // Once a day, once the round is done (messages come first): a
+        // newer server list from the home server, if any, and the home
+        // server's descriptor: an onion (or Nym) address that moved since
+        // the list was built is learned here, not at the next list (RFC
+        // 0010). Then release updates the home server relays, checked
+        // against the root built in (docs/19-ops.md §1.3). Set aside for
+        // what the window asked for, it waits for later rounds rather than
+        // beginning again at each ([`DAILY_AGAIN`]).
+        let day = self.transport.now() / 86_400;
+        let again = self.daily_again <= round;
+        if again
+            && self.foundation.is_some()
+            && day != self.list_day
+            && let Some(c) = self.client.as_mut()
+        {
+            let list = c.refresh_server_list().await;
+            let home = c.home_server();
+            let descriptor = c.fetch_descriptor(&home).await;
+            if set_aside(list.as_ref().err()) || set_aside(descriptor.as_ref().err()) {
+                self.daily_again = round + DAILY_AGAIN;
+            } else {
+                self.list_day = day;
+                match list {
+                    Ok(_) | Err(CoreError::Server(enclave_rpc::api::Status::NotFound)) => {}
+                    Err(e) => eprintln!("enclave-vault: server list: {e}"),
+                }
+                if let Err(e) = descriptor {
+                    eprintln!("enclave-vault: server descriptor: {e}");
+                }
+            }
+        }
+        if again
+            && let Some(root) = crate::built::UPDATE_ROOT
+            && day != self.update_day
+            && let Some(c) = self.client.as_mut()
+        {
+            let updates = c.check_updates(root, env!("CARGO_PKG_VERSION")).await;
+            if set_aside(updates.as_ref().err()) {
+                self.daily_again = round + DAILY_AGAIN;
+            } else {
+                self.update_day = day;
+                match updates {
+                    Ok(Some(u)) => self.update = Some(u),
+                    Ok(None) => {}
+                    Err(e) => eprintln!("enclave-vault: updates: {e}"),
+                }
+                // The newest bundle checked (this time or before), for the
+                // window's updater.
+                if let Ok(Some((b, _))) = c.update_bundle(root) {
+                    let _ = self.out.send(Out::UpdateBundle(b.encode()));
+                }
             }
         }
         for (from, message) in call_messages {
@@ -5418,6 +5851,10 @@ impl Engine {
             tor_blocked: self.tor_blocked,
             tor_state: self.tor_state,
             fast_lane: self.fast_lane,
+            setup_unreached: self.setup_unreached,
+            handled: self.handled,
+            setup_part: self.setup_done.0,
+            setup_parts: self.setup_done.1,
             bridges: self.bridges.clone(),
             bridges_error: self.bridges_error.clone(),
             bridges_restart: self.bridges != self.bridges_at_start,

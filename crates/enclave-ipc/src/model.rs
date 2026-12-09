@@ -350,6 +350,13 @@ pub struct Snapshot {
     /// About how many seconds the parts still take, at the pace so far
     /// (0 when not known yet).
     pub setup_left: u32,
+    /// Setting up stopped because the server couldn't be reached though
+    /// Tor is up: the network may be slowing Tor down, so the bridge
+    /// settings are offered where it stopped ([`Snapshot::bridges`]).
+    pub setup_unreached: bool,
+    /// How many commands the vault has handled ([`Cmd`]): the window shows
+    /// that it is waiting from sending one until the count reaches it.
+    pub handled: u32,
     /// A message in the current conversation may not have arrived: later
     /// ones did, over a minute ago (RT-24).
     pub gap: bool,
@@ -642,6 +649,10 @@ pub enum Cmd {
     StartJoin,
     /// Stop linking this device.
     CancelJoin,
+    /// Set the account up again with the name (and passphrase) the last
+    /// [`Cmd::Create`] gave: what stopped it changed, a bridge was set or
+    /// Tor finished coming up.
+    ResumeSetup,
     /// Send message history to a linked device now (hex id).
     SendHistory(String),
     /// "This wasn't me": veto the pending change to this account.
@@ -1392,6 +1403,8 @@ impl Snapshot {
             .u32(self.setup_part)
             .u32(self.setup_parts)
             .u32(self.setup_left)
+            .bool(self.setup_unreached)
+            .u32(self.handled)
             .bool(self.gap)
             .bool(self.on_record)
             .bool(self.closed)
@@ -1670,6 +1683,8 @@ impl Snapshot {
         let setup_part = r.u32()?;
         let setup_parts = r.u32()?;
         let setup_left = r.u32()?;
+        let setup_unreached = r.bool()?;
+        let handled = r.u32()?;
         let gap = r.bool()?;
         let on_record = r.bool()?;
         let closed = r.bool()?;
@@ -1727,6 +1742,8 @@ impl Snapshot {
             setup_part,
             setup_parts,
             setup_left,
+            setup_unreached,
+            handled,
             gap,
             on_record,
             closed,
@@ -1973,6 +1990,16 @@ impl Snapshot {
 }
 
 impl Cmd {
+    /// Whether this changes nothing the window shows (a keystroke, call
+    /// audio, a call's frames): the vault handles it without a snapshot,
+    /// and the window doesn't wait for it.
+    pub fn quiet(&self) -> bool {
+        matches!(
+            self,
+            Cmd::Typing(..) | Cmd::CallMic(..) | Cmd::CallFrame(..)
+        )
+    }
+
     /// Encode.
     pub fn encode(&self) -> Vec<u8> {
         let mut w = Writer::default();
@@ -2152,6 +2179,7 @@ impl Cmd {
             Cmd::PlayVoice(c, seq) => w.u8(115).str(c).u64(*seq),
             Cmd::TranscriptionModel(on) => w.u8(116).bool(*on),
             Cmd::Transcribe(c, seq) => w.u8(117).str(c).u64(*seq),
+            Cmd::ResumeSetup => w.u8(154),
             Cmd::SetEmergencyPin(p) => w.u8(78).str(p),
         };
         w.0
@@ -2348,6 +2376,7 @@ impl Cmd {
             115 => Cmd::PlayVoice(r.str()?, r.u64()?),
             116 => Cmd::TranscriptionModel(r.bool()?),
             117 => Cmd::Transcribe(r.str()?, r.u64()?),
+            154 => Cmd::ResumeSetup,
             78 => Cmd::SetEmergencyPin(r.str()?),
             _ => return Err(IpcError::Malformed),
         };

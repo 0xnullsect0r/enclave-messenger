@@ -37,6 +37,11 @@ pub enum NetError {
     /// names (`enclave_federation::KeyBundle`): someone else answered.
     #[error("server key not certified: {0}")]
     Untrusted(enclave_federation::FedError),
+    /// The request wasn't sent: something the person asked for was waiting
+    /// for the client about to send it, and goes first. Nothing is the
+    /// matter with the network; the request belongs in a later round.
+    #[error("set aside: what the person asked for comes first")]
+    SetAside,
 }
 
 /// Result alias.

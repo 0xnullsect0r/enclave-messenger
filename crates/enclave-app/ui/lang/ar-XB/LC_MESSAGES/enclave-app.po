@@ -121,6 +121,10 @@ msgstr "‫A PIN needs at least ‬{}‫ digits.‬"
 msgid "A backup is on your server now, and is renewed every week."
 msgstr "‫A backup is on your server now, and is renewed every week.‬"
 
+#: ui/app.slint
+msgid "A bridge gets around the block."
+msgstr "‫A bridge gets around the block.‬"
+
 #: enclave-vault/src/engine.rs
 msgid "A faster route didn't answer just now; Tor is carrying it."
 msgstr "‫A faster route didn't answer just now; Tor is carrying it.‬"
@@ -274,6 +278,10 @@ msgid "All conversations"
 msgstr "‫All conversations‬"
 
 #: ui/app.slint
+msgid "All photos and files"
+msgstr "‫All photos and files‬"
+
+#: ui/app.slint
 msgid "Also block them"
 msgstr "‫Also block them‬"
 
@@ -305,7 +313,7 @@ msgstr "‫Animated picture‬"
 msgid "Anonymous"
 msgstr "‫Anonymous‬"
 
-#: ui/app.slint
+#: enclave-vault/src/engine.rs ui/app.slint
 msgid "Another copy of Enclave is using Tor on this profile. This one continues when it closes."
 msgstr "‫Another copy of Enclave is using Tor on this profile. This one continues when it closes.‬"
 
@@ -550,6 +558,10 @@ msgid "Change PIN"
 msgstr "‫Change PIN‬"
 
 #: ui/app.slint
+msgid "Change bridge"
+msgstr "‫Change bridge‬"
+
+#: ui/app.slint
 msgid "Change my words"
 msgstr "‫Change my words‬"
 
@@ -744,6 +756,10 @@ msgstr "‫Compare these numbers with ‬{}‫ in person or on a call. If every 
 #: ui/app.slint
 msgid "Connected. Your messages travel through it; the first connection of a session can take a minute."
 msgstr "‫Connected. Your messages travel through it; the first connection of a session can take a minute.‬"
+
+#: enclave-app/src/shell.rs enclave-vault/src/engine.rs
+msgid "Connecting to Tor with the new bridge settings…"
+msgstr "‫Connecting to Tor with the new bridge settings…‬"
 
 #: ui/app.slint
 msgid "Connecting…"
@@ -1030,10 +1046,6 @@ msgid "Couldn't reach the group's server. Try again in a moment."
 msgstr "‫Couldn't reach the group's server. Try again in a moment.‬"
 
 #: enclave-vault/src/engine.rs
-msgid "Couldn't reach the server. Check your connection and try again."
-msgstr "‫Couldn't reach the server. Check your connection and try again.‬"
-
-#: enclave-vault/src/engine.rs
 msgid "Couldn't reach the server. Still trying…"
 msgstr "‫Couldn't reach the server. Still trying…‬"
 
@@ -1160,6 +1172,10 @@ msgstr "‫Couldn't send your vote. The poll may be closed.‬"
 #: enclave-app/src/view.rs
 msgid "Couldn't set up your address"
 msgstr "‫Couldn't set up your address‬"
+
+#: enclave-vault/src/engine.rs
+msgid "Couldn't set up your address: Tor is still connecting. Try again in a moment."
+msgstr "‫Couldn't set up your address: Tor is still connecting. Try again in a moment.‬"
 
 #: enclave-vault/src/engine.rs
 msgid "Couldn't set up your address: {}"
@@ -1382,8 +1398,8 @@ msgid "Enclave"
 msgstr "‫Enclave‬"
 
 #: ui/app.slint
-msgid "Enclave asks for it each time it starts on this computer."
-msgstr "‫Enclave asks for it each time it starts on this computer.‬"
+msgid "Enclave asks for it each time it starts on this device."
+msgstr "‫Enclave asks for it each time it starts on this device.‬"
 
 #: ui/app.slint
 msgid "Enclave asks for your PIN before removing a device, changing your recovery words or deleting your account."
@@ -1818,8 +1834,8 @@ msgid "If anything changes, we'll tell you before you send anything. Your conver
 msgstr "‫If anything changes, we'll tell you before you send anything. Your conversation now also rests on a secret that only crossed the room between your two screens.‬"
 
 #: ui/app.slint
-msgid "If someone makes you open Enclave, type this instead of your PIN or passphrase. It erases Enclave from this computer and opens it as if it were new. A copy of this computer made before you used it isn't affected."
-msgstr "‫If someone makes you open Enclave, type this instead of your PIN or passphrase. It erases Enclave from this computer and opens it as if it were new. A copy of this computer made before you used it isn't affected.‬"
+msgid "If someone makes you open Enclave, type this instead of your PIN or passphrase. It erases Enclave from this device and opens it as if it were new. A copy of this device made before you used it isn't affected."
+msgstr "‫If someone makes you open Enclave, type this instead of your PIN or passphrase. It erases Enclave from this device and opens it as if it were new. A copy of this device made before you used it isn't affected.‬"
 
 #: ui/app.slint
 msgid "If the words differ, close this: you scanned the wrong screen. If they match, let {} scan this code."
@@ -1992,6 +2008,10 @@ msgstr "‫Linking didn't finish. Start again on both devices.‬"
 #: enclave-vault/src/engine.rs
 msgid "Linking didn't finish. Try again from the new device."
 msgstr "‫Linking didn't finish. Try again from the new device.‬"
+
+#: enclave-vault/src/engine.rs
+msgid "Linking your device. This takes a minute over Tor…"
+msgstr "‫Linking your device. This takes a minute over Tor…‬"
 
 #: ui/app.slint
 msgid "Loading the picture…"
@@ -2222,8 +2242,8 @@ msgid "Name it (optional)"
 msgstr "‫Name it (optional)‬"
 
 #: ui/app.slint
-msgid "Needed: this computer has no keyring, so Enclave's keys are kept in files, and the passphrase protects them."
-msgstr "‫Needed: this computer has no keyring, so Enclave's keys are kept in files, and the passphrase protects them.‬"
+msgid "Needed: this device has no keyring, so Enclave's keys are kept in files, and the passphrase protects them."
+msgstr "‫Needed: this device has no keyring, so Enclave's keys are kept in files, and the passphrase protects them.‬"
 
 #: ui/app.slint
 msgid "Never"
@@ -2566,8 +2586,8 @@ msgid "Optional. A username is public, like an email address: anyone who knows i
 msgstr "‫Optional. A username is public, like an email address: anyone who knows it can send you a message request.‬"
 
 #: ui/app.slint
-msgid "Optional. Enclave would ask for it each time it starts on this computer."
-msgstr "‫Optional. Enclave would ask for it each time it starts on this computer.‬"
+msgid "Optional. Enclave would ask for it each time it starts on this device."
+msgstr "‫Optional. Enclave would ask for it each time it starts on this device.‬"
 
 #: ui/app.slint
 msgid "Or get your friends' shares: meet each of them, let them scan the code below, and scan the code they show you back, one in each box."
@@ -2606,16 +2626,16 @@ msgid "Passphrase"
 msgstr "‫Passphrase‬"
 
 #: ui/app.slint
-msgid "Passphrase for this computer"
-msgstr "‫Passphrase for this computer‬"
+msgid "Passphrase for this device"
+msgstr "‫Passphrase for this device‬"
 
 #: ui/app.slint
-msgid "Passphrase for this computer (optional)"
-msgstr "‫Passphrase for this computer (optional)‬"
+msgid "Passphrase for this device (optional)"
+msgstr "‫Passphrase for this device (optional)‬"
 
 #: enclave-vault/src/engine.rs
-msgid "Passphrase removed. Anyone using this computer account can open Enclave."
-msgstr "‫Passphrase removed. Anyone using this computer account can open Enclave.‬"
+msgid "Passphrase removed. Anyone using this device can open Enclave."
+msgstr "‫Passphrase removed. Anyone using this device can open Enclave.‬"
 
 #: enclave-vault/src/engine.rs
 msgid "Passphrase set. You'll type it each time Enclave starts."
@@ -2692,10 +2712,6 @@ msgstr "‫Photos and files‬"
 #: ui/app.slint
 msgid "Photos and files ({})"
 msgstr "‫Photos and files (‬{}‫)‬"
-
-#: ui/app.slint
-msgid "Photos and files from every conversation"
-msgstr "‫Photos and files from every conversation‬"
 
 #: ui/app.slint
 msgid "Pick these words"
@@ -3429,6 +3445,10 @@ msgstr "‫Sticker. ‬"
 msgid "Stickers"
 msgstr "‫Stickers‬"
 
+#: enclave-vault/src/engine.rs
+msgid "Still connecting to your server. On a new device this can take a minute…"
+msgstr "‫Still connecting to your server. On a new device this can take a minute…‬"
+
 #: ui/app.slint
 msgid "Stop and send"
 msgstr "‫Stop and send‬"
@@ -3660,6 +3680,10 @@ msgstr "‫The host didn't let you in.‬"
 #: enclave-app/src/audio.rs
 msgid "The microphone gives {} samples, which Enclave can't read."
 msgstr "‫The microphone gives ‬{}‫ samples, which Enclave can't read.‬"
+
+#: enclave-vault/src/engine.rs
+msgid "The new device stopped linking, so nothing was added. Start again on both devices."
+msgstr "‫The new device stopped linking, so nothing was added. Start again on both devices.‬"
 
 #: ui/app.slint
 msgid "The private route goes through two relays run by different operators, so neither sees both of you, and {} doesn't see your internet address."
@@ -3945,13 +3969,37 @@ msgstr "‫Tor‬"
 msgid "Tor bridges"
 msgstr "‫Tor bridges‬"
 
+#: enclave-vault/src/engine.rs
+msgid "Tor couldn't connect from this network. A bridge can get around the block."
+msgstr "‫Tor couldn't connect from this network. A bridge can get around the block.‬"
+
 #: ui/app.slint
 msgid "Tor didn't start. Restart Enclave, or set a bridge below."
 msgstr "‫Tor didn't start. Restart Enclave, or set a bridge below.‬"
 
+#: enclave-vault/src/engine.rs
+msgid "Tor is connecting. The first time can take a few minutes."
+msgstr "‫Tor is connecting. The first time can take a few minutes.‬"
+
 #: ui/app.slint
 msgid "Tor is connecting. The first time takes up to a few minutes; this same step is seconds once it's up."
 msgstr "‫Tor is connecting. The first time takes up to a few minutes; this same step is seconds once it's up.‬"
+
+#: enclave-vault/src/engine.rs
+msgid "Tor is up through this bridge, but it can't reach your server from here. Try another bridge."
+msgstr "‫Tor is up through this bridge, but it can't reach your server from here. Try another bridge.‬"
+
+#: enclave-vault/src/engine.rs
+msgid "Tor is up, but it can't reach your server from this network. A bridge may get through."
+msgstr "‫Tor is up, but it can't reach your server from this network. A bridge may get through.‬"
+
+#: enclave-vault/src/engine.rs
+msgid "Tor is up, but your server didn't answer through this bridge. It may be slow from here, or the server may be down for a moment."
+msgstr "‫Tor is up, but your server didn't answer through this bridge. It may be slow from here, or the server may be down for a moment.‬"
+
+#: enclave-vault/src/engine.rs
+msgid "Tor is up, but your server didn't answer. This network may be slowing Tor down, or the server may be down for a moment."
+msgstr "‫Tor is up, but your server didn't answer. This network may be slowing Tor down, or the server may be down for a moment.‬"
 
 #: ui/app.slint
 msgid "Tor only"
@@ -3972,6 +4020,14 @@ msgstr "‫Transcribe the voice note‬"
 #: enclave-vault/src/engine/transcribing.rs
 msgid "Transcription isn't available here."
 msgstr "‫Transcription isn't available here.‬"
+
+#: ui/app.slint
+msgid "Try a bridge"
+msgstr "‫Try a bridge‬"
+
+#: ui/app.slint
+msgid "Try again"
+msgstr "‫Try again‬"
 
 #: enclave-vault/src/engine.rs
 msgid "Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call."
@@ -4565,6 +4621,10 @@ msgstr "‫Your recovery words changed, so the share you took back stops working
 msgid "Your server"
 msgstr "‫Your server‬"
 
+#: ui/app.slint
+msgid "Your server couldn't be reached"
+msgstr "‫Your server couldn't be reached‬"
+
 #: enclave-vault/src/engine.rs
 msgid "Your server has no backup for these words. Check the words, or restore from a backup file."
 msgstr "‫Your server has no backup for these words. Check the words, or restore from a backup file.‬"
@@ -4716,6 +4776,10 @@ msgstr "{}‫ is typing‬"
 #: ui/app.slint
 msgid "{} of {} parts"
 msgstr "{}‫ of ‬{}‫ parts‬"
+
+#: ui/app.slint
+msgid "{} of {} parts were stored; the rest didn't get through."
+msgstr "{}‫ of ‬{}‫ parts were stored; the rest didn't get through.‬"
 
 #: ui/app.slint
 msgid "{} of {} parts, about {} min left"

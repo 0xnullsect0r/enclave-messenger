@@ -268,6 +268,10 @@ extern "system" fn Java_com_aricummings_enclave_Native_helper(
     args: jni::objects::JObjectArray<'_>,
     fd: jni::sys::jint,
 ) {
+    // The helper's own words (netd: why Tor didn't come up) to the system
+    // log too: a helper process has no window to show them in, and they
+    // were written nowhere.
+    stderr_to_logcat();
     register_helpers();
     let Ok(name) = env.get_string(&name).map(String::from) else {
         return;

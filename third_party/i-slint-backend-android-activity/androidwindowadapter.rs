@@ -324,7 +324,8 @@ impl AndroidWindowAdapter {
         loop {
             let mut result = Ok(());
             let read_input = iter.next(|event| match event {
-                InputEvent::KeyEvent(key_event) => match map_key_event(key_event) {
+                InputEvent::KeyEvent(key_event) => match map_key_event(key_event, &self.java_helper)
+                {
                     Some(ev) => match self.window.dispatch_event_with_result(ev) {
                         Ok(WindowEventDispatchResult::Accepted) => InputStatus::Handled,
                         Ok(_) => InputStatus::Unhandled,
@@ -784,8 +785,12 @@ fn button_for_event(
     return PointerEventButton::Other;
 }
 
-fn map_key_event(key_event: &android_activity::input::KeyEvent) -> Option<WindowEvent> {
+fn map_key_event(
+    key_event: &android_activity::input::KeyEvent,
+    java_helper: &JavaHelper,
+) -> Option<WindowEvent> {
     let text = map_key_code(key_event.key_code())?;
+    let text = with_shift(text, key_event, java_helper);
     let repeat = key_event.repeat_count() > 0;
     match key_event.action() {
         KeyAction::Down if repeat => Some(WindowEvent::KeyPressRepeated { text }),
@@ -794,6 +799,41 @@ fn map_key_event(key_event: &android_activity::input::KeyEvent) -> Option<Window
         KeyAction::Multiple if repeat => Some(WindowEvent::KeyPressRepeated { text }),
         KeyAction::Multiple => Some(WindowEvent::KeyPressed { text }),
         _ => None,
+    }
+}
+
+/// What a character key types with Shift or Caps Lock held: Android's own
+/// key map for it, which has the keyboard's layout too. The key's code
+/// alone says `a` whatever is held, so a hardware keyboard typed lowercase.
+/// With another modifier held (a shortcut), a key that is no character, or
+/// no answer, the key's own character stays.
+fn with_shift(
+    text: SharedString,
+    key_event: &android_activity::input::KeyEvent,
+    java_helper: &JavaHelper,
+) -> SharedString {
+    let meta = key_event.meta_state();
+    if !(meta.shift_on() || meta.caps_lock_on())
+        || meta.ctrl_on()
+        || meta.alt_on()
+        || meta.meta_on()
+    {
+        return text;
+    }
+    let [b] = text.as_bytes() else { return text };
+    if !b.is_ascii_graphic() {
+        return text;
+    }
+    match java_helper
+        .key_char(u32::from(key_event.key_code()) as i32, meta.0 as i32)
+        .ok()
+        .and_then(|typed| u32::try_from(typed).ok())
+        .and_then(char::from_u32)
+    {
+        // 0 (or nothing had): the key types no character with these held.
+        // The key's own stays.
+        Some(c @ '\u{1}'..) => c.to_string().into(),
+        _ => text,
     }
 }
 

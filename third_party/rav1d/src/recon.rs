@@ -200,7 +200,10 @@ fn read_golomb(msac: &mut MsacContext) -> u32 {
         val = (val << 1) + rav1d_msac_decode_bool_equi(msac) as u32;
     }
 
-    val - 1
+    // ENCLAVE PATCH: a 32-bit code can wrap `val` to 0. dav1d subtracts
+    // unsigned; the checked subtraction overflowed (release builds here
+    // keep overflow checks on).
+    val.wrapping_sub(1)
 }
 
 trait ReadInt {

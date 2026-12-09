@@ -164,15 +164,18 @@ impl Starting {
     /// [`BLOCKED`], or why it didn't start. While another tord has the
     /// state directory this waits for it to go first, however long.
     pub async fn ready(self, within: std::time::Duration) -> Result<Running, String> {
-        self.ready_noting(within, || {}).await
+        self.ready_noting(within, || {}, || {}).await
     }
 
     /// [`Self::ready`], calling `waiting` if another tord has the state
-    /// directory first (this one then waits for it as long as it lasts).
+    /// directory first (this one then waits for it as long as it lasts),
+    /// and `claimed` once this one has it: from then Tor is coming up,
+    /// for as long as it was said.
     pub async fn ready_noting(
         self,
         within: std::time::Duration,
         waiting: impl FnOnce(),
+        claimed: impl FnOnce(),
     ) -> Result<Running, String> {
         let Starting {
             secret,
@@ -201,6 +204,7 @@ impl Starting {
             if line.trim() != "claimed" {
                 return Err("enclave-tord: Tor didn't start".into());
             }
+            claimed();
             line.clear();
             read(
                 tokio::time::timeout(within, reader.read_line(&mut line))

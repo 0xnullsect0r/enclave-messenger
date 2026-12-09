@@ -13,7 +13,6 @@ use enclave_platform::tray::{Icon, Labels, Tray, TrayEvent};
 use slint::ComponentHandle;
 use std::cell::RefCell;
 use std::rc::Rc;
-use tokio::sync::mpsc::UnboundedSender;
 
 /// What a second copy of the app hands the first to bring its window back.
 pub const SHOW: &str = "enclave:show";
@@ -42,14 +41,14 @@ fn icon() -> Option<Icon> {
 }
 
 /// Bring the window back and tell the vault it is seen again.
-pub fn show(ui: &AppWindow, tx: &UnboundedSender<Cmd>) {
+pub fn show(ui: &AppWindow, tx: &crate::view::To) {
     let _ = ui.show();
     let _ = tx.send(Cmd::Visible(true));
 }
 
 /// Set up closing to the status area. Keep what it returns for as long as
 /// the app runs (dropping it removes the icon).
-pub fn start(ui: &AppWindow, tx: UnboundedSender<Cmd>) -> Rc<RefCell<Option<Tray>>> {
+pub fn start(ui: &AppWindow, tx: crate::view::To) -> Rc<RefCell<Option<Tray>>> {
     let tray: Rc<RefCell<Option<Tray>>> = Rc::default();
     let w = ui.as_weak();
     let t = tx.clone();

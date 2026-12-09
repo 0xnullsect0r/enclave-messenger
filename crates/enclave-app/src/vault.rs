@@ -329,6 +329,9 @@ pub mod phone {
     struct Shared {
         tx: mpsc::UnboundedSender<Cmd>,
         window: Arc<Mutex<Option<mpsc::UnboundedSender<Out>>>>,
+        /// What the vault last said the window shows, for the next window
+        /// ([`attach`]).
+        shown: Arc<Mutex<Option<Out>>>,
     }
 
     static ENGINE: OnceLock<Shared> = OnceLock::new();
@@ -411,6 +414,8 @@ pub mod phone {
             fresh = true;
             let (tx, mut out_rx) = enclave_vault::spawn(mode);
             let window: Arc<Mutex<Option<mpsc::UnboundedSender<Out>>>> = Arc::new(Mutex::new(None));
+            let shown: Arc<Mutex<Option<Out>>> = Arc::new(Mutex::new(None));
+            let saw = Arc::clone(&shown);
             let to = Arc::clone(&window);
             let answer = tx.clone();
             let _ = std::thread::Builder::new()
@@ -434,6 +439,13 @@ pub mod phone {
                             }
                             out => out,
                         };
+                        // Not held over the window's lock: `attach` takes
+                        // that one first.
+                        if matches!(out, Out::Snapshot(_))
+                            && let Ok(mut last) = saw.lock()
+                        {
+                            *last = Some(out.clone());
+                        }
                         let Ok(mut w) = to.lock() else {
                             return;
                         };
@@ -473,7 +485,7 @@ pub mod phone {
                 };
                 let _ = events.send(cmd);
             });
-            Shared { tx, window }
+            Shared { tx, window, shown }
         });
         (shared, fresh)
     }
@@ -483,7 +495,17 @@ pub mod phone {
     pub fn attach(mode: Mode) -> Channels {
         let (shared, _) = engine(mode);
         let (out_tx, out_rx) = mpsc::unbounded_channel();
+        // What the vault last said comes at once: a vault already going
+        // (the system starts it again as an update lands) is asked below,
+        // and it used to be a minute until it answered on a slow network
+        // (as long as Tor takes to connect the mixnet), the window on
+        // "Opening Enclave…" all the while.
         if let Ok(mut w) = shared.window.lock() {
+            if let Ok(last) = shared.shown.lock()
+                && let Some(last) = &*last
+            {
+                let _ = out_tx.send(last.clone());
+            }
             *w = Some(out_tx);
         }
         // The whole state, from now on this window's: a vault started just

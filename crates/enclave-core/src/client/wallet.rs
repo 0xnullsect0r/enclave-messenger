@@ -193,11 +193,29 @@ impl TicketWallet {
         {
             self.buy_book(t, g, now, rng).await?;
         }
+        self.connect(t, gate, now).await.map(|_| ())
+    }
+
+    /// Connect the mixnet client with what is left, as [`start`] does once
+    /// it bought. False when few tickets are left and there is a gate to
+    /// buy from: then the round buys first, as [`start`] does, and nothing
+    /// is connected (a client connected without tickets would be taken for
+    /// connected after the purchase).
+    pub async fn connect(
+        &mut self,
+        t: &dyn Transport,
+        gate: Option<&CredGateEntry>,
+        now: u64,
+    ) -> Result<bool> {
+        self.prune(now);
+        if gate.is_some() && self.left() < REFILL_BELOW {
+            return Ok(false);
+        }
         // A new client counts its spending from zero.
         self.seen = 0;
         let books = self.books.iter().map(|(_, h)| h.encode()).collect();
         t.connect_mixnet(books).await?;
-        Ok(())
+        Ok(true)
     }
 
     /// Follow what the mixnet client has spent, and buy the next book from
@@ -344,6 +362,22 @@ impl Client {
             self.now(),
         );
         let r = w.start(t.as_ref(), gate.as_ref(), now, &mut self.rng).await;
+        self.save_wallet(&w)?;
+        r
+    }
+
+    /// Connect the mixnet client with what is left, buying nothing: for
+    /// when what the window asked for can't wait for a purchase (the round
+    /// buys, as [`Self::start_mixnet`] does). Whether anything was
+    /// connected.
+    pub async fn connect_mixnet(&mut self) -> Result<bool> {
+        let mut w = self.load_wallet()?;
+        let (t, gate, now) = (
+            Arc::clone(self.rpc.transport()),
+            self.credgate(),
+            self.now(),
+        );
+        let r = w.connect(t.as_ref(), gate.as_ref(), now).await;
         self.save_wallet(&w)?;
         r
     }

@@ -125,7 +125,9 @@ pub async fn session(
         Ok(s) => s,
         Err(e) => {
             if REPORT.load(std::sync::atomic::Ordering::Relaxed) {
-                eprintln!("enclave-tord: connect {host}:{port} failed: {e}");
+                // With what caused it (arti's own say).
+                let why = chain_of(&e);
+                eprintln!("enclave-tord: connect {host}:{port} failed: {why}");
             }
             reply(&mut sock, FAILURE).await?;
             return Err(e);
@@ -134,6 +136,22 @@ pub async fn session(
     reply(&mut sock, SUCCEEDED).await?;
     tokio::io::copy_bidirectional(&mut sock, &mut far).await?;
     Ok(())
+}
+
+/// The error with each of its causes, once each.
+fn chain_of(e: &std::io::Error) -> String {
+    use std::error::Error as _;
+    let mut s = e.to_string();
+    let mut cause = e.source();
+    while let Some(c) = cause {
+        let t = c.to_string();
+        if !s.contains(&t) {
+            s.push_str(": ");
+            s.push_str(&t);
+        }
+        cause = c.source();
+    }
+    s
 }
 
 async fn read_short(sock: &mut TcpStream) -> std::io::Result<Vec<u8>> {

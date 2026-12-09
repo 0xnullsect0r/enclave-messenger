@@ -73,7 +73,7 @@ pub fn start_netd(
         extra.push("--await-tickets".into());
     }
     match crate::netd::PipeTransport::spawn(&bin, &servers, &extra) {
-        Ok(t) => Some(std::sync::Arc::new(t)),
+        Ok(t) => Some(t),
         Err(e) => {
             eprintln!("enclave-vault: netd didn't start ({e}); using the network directly");
             None

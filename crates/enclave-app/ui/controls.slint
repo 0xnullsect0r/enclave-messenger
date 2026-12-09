@@ -52,15 +52,11 @@ export component Code inherits Text {
 
 export enum SealState { unchecked, checked, changed }
 
-export component Seal inherits Rectangle {
+// A round seal pressed over an envelope flap. Changed = the ring is broken.
+component SealMark inherits Rectangle {
     in property <SealState> state: SealState.unchecked;
-    in property <length> size: 20px;
-    width: root.size;
-    height: root.size;
-    accessible-role: image;
-    accessible-label: root.state == SealState.checked ? @tr("Checked") : root.state == SealState.changed ? @tr("Security code changed") : @tr("Not checked yet");
-
-    // A round seal pressed over an envelope flap. Changed = the ring is broken.
+    width: 100%;
+    height: 100%;
     Path {
         width: 100%;
         height: 100%;
@@ -82,6 +78,23 @@ export component Seal inherits Rectangle {
         stroke: root.state == SealState.checked ? Tokens.seal-stroke : root.state == SealState.changed ? Tokens.text : Tokens.text-muted;
         stroke-width: 1.75px;
     }
+}
+
+export component Seal inherits Rectangle {
+    in property <SealState> state: SealState.unchecked;
+    in property <length> size: 20px;
+    // The mark as a logo, or beside words that already say it: nothing for
+    // a screen reader ("Checked" said of a logo meant nothing).
+    in property <bool> decorative: false;
+    width: root.size;
+    height: root.size;
+
+    if !root.decorative: SealMark {
+        state: root.state;
+        accessible-role: image;
+        accessible-label: root.state == SealState.checked ? @tr("Checked") : root.state == SealState.changed ? @tr("Security code changed") : @tr("Not checked yet");
+    }
+    if root.decorative: SealMark { state: root.state; }
 }
 
 // The Seal closing (docs/17-design.md §6.2): two halves meet when two

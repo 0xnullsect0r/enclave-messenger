@@ -242,7 +242,7 @@ export struct StickerCell {
 }
 
 export enum Screen { welcome, name, setting-up, join, locked, main, restore }
-export enum Sheet { none, record, story, my-story, story-audience, gifs, pack-preview, open-map, view-once, emoji, forward, call-route, servers, about, licences, my-code, add, check-code, settings, recovery, new-group, devices, meet, timer, attach, members, poll, friends, share, conversation, share-contact, location, gallery, report, stickers, new-pack, change-words, player, delete-account, crashes }
+export enum Sheet { none, record, story, my-story, story-audience, gifs, pack-preview, open-map, view-once, emoji, forward, call-route, servers, about, licences, my-code, add, check-code, settings, recovery, new-group, devices, meet, timer, attach, members, poll, friends, share, conversation, share-contact, location, gallery, report, stickers, new-pack, change-words, player, delete-account, crashes, bridges }
 
 component DeliveryMark inherits Rectangle {
     in property <int> status;
@@ -1204,6 +1204,57 @@ component SheetFrame inherits Rectangle {
     }
 }
 
+// Tor bridges, set or changed (censorship mode, `docs/09-transport.md`
+// §7): in Settings, and alone in the sheet a screen that stopped for Tor
+// opens, so nothing else is in the way of choosing one.
+component BridgesEditor inherits VerticalLayout {
+    in property <string> bridges;
+    in property <string> bridges-error;
+    in-out property <string> bridges-input;
+    callback set-bridges(string);
+    spacing: Tokens.space-m;
+
+    Secondary {
+        text: root.bridges == ""
+            ? @tr("Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges or Snowflake, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org.")
+            : root.bridges == "builtin"
+                ? @tr("Using Tor's built-in bridges.")
+                : root.bridges == "snowflake"
+                    ? @tr("Using Snowflake: Tor traffic passes through volunteers' browsers, and looks like a video call.")
+                    : @tr("Using your own bridges.");
+    }
+    // Tor's own, each in one tap; which is set shows on its button.
+    HorizontalLayout {
+        spacing: Tokens.space-s;
+        alignment: start;
+        QuietButton {
+            text: root.bridges == "builtin" ? @tr("Built-in ✓") : @tr("Built-in");
+            outlined: true;
+            enabled: root.bridges != "builtin";
+            clicked => { root.set-bridges("builtin"); }
+        }
+        QuietButton {
+            text: root.bridges == "snowflake" ? @tr("Snowflake ✓") : @tr("Snowflake");
+            outlined: true;
+            enabled: root.bridges != "snowflake";
+            clicked => { root.set-bridges("snowflake"); }
+        }
+        if root.bridges != "": QuietButton { text: @tr("Turn off"); clicked => { root.set-bridges(""); } }
+    }
+    // Or lines of one's own, pasted.
+    Field { placeholder: @tr("obfs4 … cert=… iat-mode=0"); mono: true; multiline: true; text <=> root.bridges-input; }
+    HorizontalLayout {
+        alignment: start;
+        PrimaryButton { text: @tr("Save"); enabled: root.bridges-input != ""; clicked => { root.set-bridges(root.bridges-input); } }
+    }
+    if root.bridges-error != "": Text {
+        text: root.bridges-error;
+        color: Tokens.danger;
+        font-size: Tokens.type-secondary;
+        wrap: word-wrap;
+    }
+}
+
 export component AppWindow inherits Window {
     title: @tr("Enclave");
     // Rendered by `cargo xtask icons` from design/icon/enclave.svg.
@@ -1218,6 +1269,10 @@ export component AppWindow inherits Window {
 
     in-out property <Screen> screen: Screen.welcome;
     in-out property <Sheet> sheet: Sheet.none;
+    // The vault is at what was asked for and hasn't finished (view.rs
+    // `waiting`): a line along the top of everything, so nothing looks
+    // frozen while it is.
+    in-out property <bool> vault-busy;
     // The call (docs/11-calls.md): 0 none, 1 calling, 2 ringing, 3
     // connecting, 4 on, 5 just ended.
     in property <int> call-state;
@@ -1482,6 +1537,9 @@ export component AppWindow inherits Window {
     in property <int> setup-part;
     in property <int> setup-parts;
     in property <int> setup-left;
+    // The setup stopped because the server couldn't be reached, Tor up: the
+    // network may be slowing it down, so another bridge may do better.
+    in property <bool> setup-unreached;
     in property <bool> gap;
     // The current conversation is on the record; its contact closed their
     // account.
@@ -1701,6 +1759,9 @@ export component AppWindow inherits Window {
     callback stop-recovery();
     callback backup-route(bool);
     callback set-bridges(string);
+    // Set the account up again with the name it was given before (what
+    // stopped it may have cleared: Tor came up, a bridge was set).
+    callback resume-setup();
     callback meet-scan(string);
     callback search(string);
     callback add-members(string);
@@ -1824,7 +1885,7 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     width: min(440px, root.area-width - 2 * Tokens.space-l);
                     spacing: Tokens.space-l;
-                    HorizontalLayout { alignment: start; Seal { state: SealState.checked; size: 64px; } }
+                    HorizontalLayout { alignment: start; Seal { state: SealState.checked; size: 64px; decorative: true; } }
                     VerticalLayout {
                         spacing: Tokens.space-s;
                         Text {
@@ -1978,7 +2039,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.can-join && (!root.phone || root.file-keys): Field {
-                        placeholder: root.file-keys ? @tr("Passphrase for this computer") : @tr("Passphrase for this computer (optional)");
+                        placeholder: root.file-keys ? @tr("Passphrase for this device") : @tr("Passphrase for this device (optional)");
                         secret: true;
                         text <=> root.new-passphrase;
                     }
@@ -2040,7 +2101,7 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     width: min(440px, root.area-width - 2 * Tokens.space-l);
                     spacing: Tokens.space-m;
-                    HorizontalLayout { alignment: start; Seal { state: SealState.checked; size: 48px; } }
+                    HorizontalLayout { alignment: start; Seal { state: SealState.checked; size: 48px; decorative: true; } }
                     ScreenTitle { text: @tr("Enclave is locked"); }
                     Secondary {
                         text: root.pin-lock && !root.app-lock
@@ -2093,8 +2154,15 @@ export component AppWindow inherits Window {
             alignment: center;
             padding: Tokens.space-l;
             spacing: Tokens.space-m;
-            HorizontalLayout { alignment: center; Seal { size: 48px; } }
-            Body { text: @tr("Setting up your private address…"); horizontal-alignment: center; }
+            HorizontalLayout { alignment: center; Seal { size: 48px; decorative: true; } }
+            Body {
+                text: root.setup-failed && root.tor-blocked
+                    ? @tr("This network seems to block Tor")
+                    : root.setup-unreached
+                    ? @tr("Your server couldn't be reached")
+                    : @tr("Setting up your private address…");
+                horizontal-alignment: center;
+            }
             if root.setup-step > 0 && !root.setup-failed: VerticalLayout {
                 spacing: Tokens.space-s;
                 Secondary { text: @tr("Step {} of {}", root.setup-step, root.setup-steps); horizontal-alignment: center; }
@@ -2124,7 +2192,13 @@ export component AppWindow inherits Window {
                 alignment: center;
                 spacing: Tokens.space-s;
                 if !root.setup-failed: Spinner { }
-                Secondary { text: root.status-line; horizontal-alignment: center; }
+                // The title says what stopped it; the reason under it stays short.
+                Secondary {
+                    text: root.setup-failed && root.tor-blocked
+                        ? @tr("A bridge gets around the block.")
+                        : root.status-line;
+                    horizontal-alignment: center;
+                }
             }
             // The steps from here on need the server, which needs Tor: say
             // so while it is still connecting, so the wait above the bar
@@ -2167,9 +2241,49 @@ export component AppWindow inherits Window {
                         : @tr("{} of {} parts, about {} min left", root.setup-part, root.setup-parts, Math.round(root.setup-left / 60));
                 }
             }
-            if root.setup-failed: HorizontalLayout {
+            // What stopped it, and the way on. When the network blocks Tor
+            // the bridge is offered here, where the person is: nobody new
+            // reaches Settings, and "a bridge may help" was only words.
+            if root.setup-failed: VerticalLayout {
                 alignment: center;
-                QuietButton { text: @tr("Back"); outlined: true; clicked => { root.screen = Screen.name; } }
+                spacing: Tokens.space-s;
+                if root.tor-blocked && root.bridges-restart: Notice {
+                    title: @tr("Restart Enclave to use the new bridge settings");
+                    text: @tr("Tor picks up bridges when it starts.");
+                    kind: 1;
+                }
+                // Stopped among the parts of the key: how many went is said.
+                if root.setup-unreached && root.setup-parts > 0: Secondary {
+                    text: @tr("{} of {} parts were stored; the rest didn't get through.", root.setup-part, root.setup-parts);
+                    horizontal-alignment: center;
+                }
+                // What may change it: another bridge (blocked, or Tor up
+                // and too slow from here).
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: Tokens.space-s;
+                    if root.tor-blocked && root.bridges == "" && !root.bridges-restart: PrimaryButton {
+                        text: @tr("Use a bridge");
+                        clicked => { root.set-bridges("builtin"); }
+                    }
+                    if root.tor-blocked || root.setup-unreached: QuietButton {
+                        clicked => { root.sheet = Sheet.bridges; }
+                        // Blocked with none set: the sheet has Tor's built-in ones too.
+                        text: root.tor-blocked && root.bridges == "" ? @tr("Enter my own")
+                            : root.bridges == "" ? @tr("Try a bridge")
+                            : @tr("Change bridge");
+                    }
+                }
+                // The way on: blocked isn't for good (the network may have
+                // changed), so trying again starts Tor over there too; not
+                // as the way on, though: a bridge is.
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: Tokens.space-s;
+                    if !root.tor-blocked: PrimaryButton { text: @tr("Try again"); clicked => { root.resume-setup(); } }
+                    if root.tor-blocked: QuietButton { text: @tr("Try again"); clicked => { root.resume-setup(); } }
+                    QuietButton { text: @tr("Back"); outlined: true; clicked => { root.screen = Screen.name; } }
+                }
             }
         }
 
@@ -2219,14 +2333,25 @@ export component AppWindow inherits Window {
                     }
                     if root.status-line != "": HorizontalLayout {
                         spacing: Tokens.space-s;
-                        // Still getting the code from the server, over Tor.
-                        if root.join-words == "" && root.join-code == "": Spinner { }
+                        // Still getting the code from the server, over Tor
+                        // (not when the network blocks Tor: nothing is
+                        // being tried then).
+                        if root.join-words == "" && root.join-code == "" && !root.tor-blocked: Spinner { }
                         Secondary { text: root.status-line; horizontal-stretch: 1; }
                     }
                     HorizontalLayout {
                         alignment: start;
                         spacing: Tokens.space-s;
                         if root.join-words == "" && root.join-code != "": PrimaryButton { text: @tr("Copy code"); clicked => { root.copy-text(root.join-code); } }
+                        // The network blocks Tor: the bridge, here.
+                        if root.join-words == "" && root.join-code == "" && root.tor-blocked && root.bridges == "" && !root.bridges-restart: PrimaryButton {
+                            text: @tr("Use a bridge");
+                            clicked => { root.set-bridges("builtin"); }
+                        }
+                        if root.join-words == "" && root.join-code == "" && root.tor-blocked: QuietButton {
+                            text: @tr("Enter my own");
+                            clicked => { root.sheet = Sheet.bridges; }
+                        }
                         QuietButton { text: @tr("Cancel"); clicked => { root.cancel-join(); } }
                     }
                 }
@@ -2370,7 +2495,7 @@ export component AppWindow inherits Window {
                             alignment: start;
                             spacing: Tokens.space-s;
                             PrimaryButton { text: @tr("Use a bridge"); clicked => { root.set-bridges("builtin"); } }
-                            QuietButton { text: @tr("Enter my own"); clicked => { root.open-sheet(Sheet.settings); } }
+                            QuietButton { text: @tr("Enter my own"); clicked => { root.sheet = Sheet.bridges; } }
                         }
                     }
                     if root.bridges-restart: Notice {
@@ -4377,7 +4502,7 @@ export component AppWindow inherits Window {
             if root.current.verified: HorizontalLayout {
                 alignment: start;
                 spacing: Tokens.space-s;
-                Seal { state: SealState.checked; size: 24px; }
+                Seal { state: SealState.checked; size: 24px; decorative: true; }
                 Body { text: root.current.met ? @tr("Checked in person") : @tr("Checked"); vertical-alignment: center; }
             }
             if !root.current.verified: HorizontalLayout {
@@ -4459,6 +4584,18 @@ export component AppWindow inherits Window {
             }
         }
 
+        // A screen that stopped for Tor sends the person here: the bridges
+        // alone, nothing else in the way of choosing one.
+        if root.sheet == Sheet.bridges: SheetFrame {
+            title: @tr("Tor bridges");
+            close => { root.sheet = Sheet.none; }
+            BridgesEditor {
+                bridges: root.bridges;
+                bridges-error: root.bridges-error;
+                bridges-input <=> root.bridges-input;
+                set-bridges(b) => { root.set-bridges(b); }
+            }
+        }
         if root.sheet == Sheet.settings: SheetFrame {
             title: @tr("Settings");
             scroll-offset <=> root.settings-scroll;
@@ -4500,7 +4637,7 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 alignment: start;
                 QuietButton {
-                    text: @tr("Photos and files from every conversation");
+                    text: @tr("All photos and files");
                     outlined: true;
                     clicked => { root.gallery-all = true; root.load-gallery(); root.sheet = Sheet.gallery; }
                 }
@@ -4617,41 +4754,11 @@ export component AppWindow inherits Window {
                                 : @tr("Tor didn't start. Restart Enclave, or set a bridge below.");
             }
             Body { text: @tr("Tor bridges"); font-weight: 600; }
-            Secondary {
-                text: root.bridges == ""
-                    ? @tr("Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges or Snowflake, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org.")
-                    : root.bridges == "builtin"
-                        ? @tr("Using Tor's built-in bridges.")
-                        : root.bridges == "snowflake"
-                            ? @tr("Using Snowflake: Tor traffic passes through volunteers' browsers, and looks like a video call.")
-                            : @tr("Using your own bridges.");
-            }
-            Field { placeholder: @tr("obfs4 … cert=… iat-mode=0"); mono: true; multiline: true; text <=> root.bridges-input; }
-            HorizontalLayout {
-                spacing: Tokens.space-s;
-                alignment: start;
-                // Save is for pasted lines only (the two buttons below apply
-                // at once); the active way shows on its button.
-                PrimaryButton { text: @tr("Save"); enabled: root.bridges-input != ""; clicked => { root.set-bridges(root.bridges-input); } }
-                QuietButton {
-                    text: root.bridges == "builtin" ? @tr("Built-in ✓") : @tr("Built-in");
-                    outlined: root.bridges == "builtin";
-                    enabled: root.bridges != "builtin";
-                    clicked => { root.set-bridges("builtin"); }
-                }
-                QuietButton {
-                    text: root.bridges == "snowflake" ? @tr("Snowflake ✓") : @tr("Snowflake");
-                    outlined: root.bridges == "snowflake";
-                    enabled: root.bridges != "snowflake";
-                    clicked => { root.set-bridges("snowflake"); }
-                }
-                if root.bridges != "": QuietButton { text: @tr("Turn off"); clicked => { root.set-bridges(""); } }
-            }
-            if root.bridges-error != "": Text {
-                text: root.bridges-error;
-                color: Tokens.danger;
-                font-size: Tokens.type-secondary;
-                wrap: word-wrap;
+            BridgesEditor {
+                bridges: root.bridges;
+                bridges-error: root.bridges-error;
+                bridges-input <=> root.bridges-input;
+                set-bridges(b) => { root.set-bridges(b); }
             }
             Rectangle { height: 1px; background: Tokens.hairline; }
             if root.can-hide-capture: SwitchRow {
@@ -4787,10 +4894,10 @@ export component AppWindow inherits Window {
             if root.can-join: Body { text: @tr("Passphrase"); font-weight: 600; }
             if root.can-join: Secondary {
                 text: root.can-lock
-                    ? @tr("Enclave asks for it each time it starts on this computer.")
+                    ? @tr("Enclave asks for it each time it starts on this device.")
                     : root.file-keys
-                    ? @tr("Needed: this computer has no keyring, so Enclave's keys are kept in files, and the passphrase protects them.")
-                    : @tr("Optional. Enclave would ask for it each time it starts on this computer.");
+                    ? @tr("Needed: this device has no keyring, so Enclave's keys are kept in files, and the passphrase protects them.")
+                    : @tr("Optional. Enclave would ask for it each time it starts on this device.");
             }
             if root.can-join: HorizontalLayout {
                 spacing: Tokens.space-s;
@@ -4870,7 +4977,7 @@ export component AppWindow inherits Window {
             }
             Body { text: @tr("Emergency PIN"); font-weight: 600; }
             Secondary {
-                text: @tr("If someone makes you open Enclave, type this instead of your PIN or passphrase. It erases Enclave from this computer and opens it as if it were new. A copy of this computer made before you used it isn't affected.");
+                text: @tr("If someone makes you open Enclave, type this instead of your PIN or passphrase. It erases Enclave from this device and opens it as if it were new. A copy of this device made before you used it isn't affected.");
             }
             HorizontalLayout {
                 spacing: Tokens.space-s;
@@ -6269,6 +6376,22 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
+    }
+
+    // Above every screen and sheet.
+    if root.vault-busy: busy := Rectangle {
+        x: root.safe-area-insets.left;
+        y: root.safe-area-insets.top;
+        width: root.area-width;
+        height: 4px;
+        // Once across every 1.4 s.
+        property <float> phase: mod(animation-tick() / 1ms, 1400) / 1400;
+        Rectangle {
+            x: (parent.width - self.width) * busy.phase;
+            width: parent.width * 0.35;
+            height: parent.height;
+            background: Tokens.pine;
         }
     }
 }

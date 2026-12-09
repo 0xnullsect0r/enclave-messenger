@@ -25,6 +25,15 @@ ignore = [
     # arti (the `tor` feature), which uses it for public-key checks of Tor
     # relay identities; Enclave never holds or uses an RSA private key.
     { id = "RUSTSEC-2023-0071", reason = "no RSA private-key operations anywhere in Enclave; public-key use via arti only" },
+    # Wrong results from a scalar multiplication on curve25519-dalek's AVX-512
+    # backend with an attacker-chosen point. 4.1.3 compiles that backend only
+    # on a nightly compiler (`cfg(all(curve25519_dalek_backend = "simd",
+    # nightly))` in its src/backend/mod.rs; no build of ours sets the
+    # backend cfg), and every shipped build is on rust-toolchain.toml's
+    # stable toolchain. Only the nightly fuzzer's builds, never shipped, can
+    # reach it. The fix is 5.1.0; enclave-kt, akd_core, ed25519-dalek,
+    # tor-llcrypto and x25519-dalek ask for ^4. Drop this when they move to 5.
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend is compiled only on a nightly compiler; every shipped build is on the stable toolchain. Fix is 5.1.0; dependents require ^4" },
 ]
 
 [licenses]
