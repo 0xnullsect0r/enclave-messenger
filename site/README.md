@@ -31,3 +31,11 @@ bun install && bun run dev        # http://localhost:8330
 bun run test && bun run typecheck && bun run build
 docker build -t enclave-web .     # node server.js on :3000
 ```
+
+## Moving
+
+Per Ari's unification plan (aricummings.com `docs/unification.md`), this site is being ported
+into aricummings.com's `apps/projects-web` as the `enclave` tenant, restyled to the shared design
+system (the Lapboard look and Fira faces here don't carry over). The copy and the page set carry
+over, and the signup form moves to the shared tester system at `/test`. Don't style or deploy
+this copy; once the port ships, this folder is removed.

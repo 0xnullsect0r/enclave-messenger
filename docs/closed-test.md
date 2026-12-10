@@ -11,31 +11,40 @@ for 14 days in a row** before it can apply for production. The internal track (w
 every bundle since 0.1.x) doesn't count. Plan: internal (Ari) → closed "Alpha" (≥ 12 testers,
 14 days) → apply for production.
 
-## How a tester gets in (the `/app` page)
+## How a tester gets in
 
-1. Join the Google Group **enclave-testers** (`https://groups.google.com/g/enclave-testers`) with
-   the Google account on their phone. The group is only the tester list: nobody posts in it.
-2. Opt in at `https://play.google.com/apps/testing/com.aricummings.enclave` ("Become a tester").
-   Google can take a few minutes after the group join.
-3. Install from the listing, `https://play.google.com/store/apps/details?id=com.aricummings.enclave`.
-   Updates come through Play from then on.
+Testers sign up through the **shared tester system** on aricummings.com (its
+`docs/unification.md`, "Closed-test tester system"; the same one Lapboard uses), not a
+mechanism of Enclave's own:
 
-The APK on the downloads page stays as the no-Play route. The site's `/app`, `/download` and the
-dismissible "Get the Android app" banner on the landing page (hidden on iPhones, closed for good
-with `localStorage["enclave.installBanner.dismissed"]`) are in `site/`; the three URLs are in
-`site/src/lib/site.ts`.
+1. The form at `https://enclave.aricummings.com/test`: email, name, platform (Android, iOS),
+   and the Google account (Android) or Apple ID (iOS). Double opt-in by email.
+2. Ari approves in admin.aricummings.com → Testers (project `enclave`); the invite mail carries
+   the per-platform steps: Android, the Play opt-in link
+   `https://play.google.com/apps/testing/com.aricummings.enclave` and then the listing; iOS,
+   TestFlight; or a signed 24 h link to the APK.
+3. The approved Google accounts go into Play Console's closed-test **email list** (admin:
+   "Copy emails / Export CSV"; Play's API can't manage the list, so this stays a paste), then
+   "Mark invited".
+
+The `/app` page puts the form first. The Google Group `enclave-testers` (anyone can join; it
+*is* a tester list Play accepts) stays as a fallback, as on Lapboard's `/app`, if Ari wants
+one; create it only if so. The APK on the downloads page stays as the no-Play route.
+
+The site was first built in this repository (`site/`) and is being ported into aricummings.com's
+`apps/projects-web` as the `enclave` tenant (shared design, accent `#1AA3AE`). Enclave's copy is
+owned here; after the port, changes go to `apps/projects-web/src/tenants/enclave/` and `site/`
+is removed from this repository.
 
 ## One-time setup (Ari's accounts; not scriptable)
 
-1. **Google Group**: groups.google.com → Create group, name `enclave-testers`, email
-   `enclave-testers@googlegroups.com`. Who can search: anyone on the web; who can join: **anyone
-   can join**; who can view conversations / post: group managers only (nobody needs to talk in
-   it). Same settings as `lapboard-testers`.
+1. *(Optional fallback)* **Google Group** `enclave-testers`: anyone can join; viewing and
+   posting managers only. Same settings as `lapboard-testers`.
 2. **Play Console → Enclave → Test and release → Testing → Closed testing**: use the default
    track "Closed testing - Alpha" (API name `alpha`).
    - Countries/regions: all.
-   - Testers: Google Groups → `enclave-testers@googlegroups.com`. Feedback channel: the GitHub
-     issues URL.
+   - Testers: an email list, "Enclave testers", filled from the tester system's export (plus
+     the Google Group if there is one). Feedback channel: the GitHub issues URL.
    - Create a release from the library: promote 0.2.5 (version code 20599) from Internal
      testing. Send for review.
 3. **App content**, now that there is a website (once it is live on its origin):
@@ -47,8 +56,8 @@ with `localStorage["enclave.installBanner.dismissed"]`) are in `site/`; the thre
    `release-android` environment's `PLAY_SERVICE_ACCOUNT_JSON` already uploads). From the next
    tag every bundle goes to both tracks in one edit (`ci/release/play.sh`). Don't set it before
    the closed track exists, or the release's `play` job fails at the track update.
-5. Recruit 12+ testers (the `/app` link), and keep count in Play Console → Closed testing →
-   Testers. After 14 days with ≥ 12 opted in: Publishing overview → Apply for production.
+5. Recruit 12+ testers (the `/test` link); the tester system counts the 12 × 14 days, and Play
+   Console → Closed testing → Testers confirms it. After 14 days with ≥ 12 opted in: Publishing overview → Apply for production.
 
 ## Versions
 
