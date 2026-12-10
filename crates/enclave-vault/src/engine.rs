@@ -37,14 +37,47 @@ const TICK: Duration = Duration::from_secs(3);
 /// the window's taps up).
 const SLOW: Duration = Duration::from_secs(2);
 
-/// Writes a tick that took longer than [`SLOW`] to the log when it ends.
-struct SlowTick(std::time::Instant);
+/// Writes a tick that took longer than [`SLOW`] to the log when it ends,
+/// with how long each part took.
+struct SlowTick {
+    began: std::time::Instant,
+    last: std::time::Instant,
+    parts: Vec<(&'static str, u128)>,
+}
+
+impl SlowTick {
+    fn new() -> Self {
+        let now = std::time::Instant::now();
+        Self {
+            began: now,
+            last: now,
+            parts: Vec::new(),
+        }
+    }
+
+    /// The part of the tick that ended now.
+    fn part(&mut self, name: &'static str) {
+        let now = std::time::Instant::now();
+        self.parts
+            .push((name, now.duration_since(self.last).as_millis()));
+        self.last = now;
+    }
+}
 
 impl Drop for SlowTick {
     fn drop(&mut self) {
-        let took = self.0.elapsed();
+        let took = self.began.elapsed();
         if took > SLOW {
-            eprintln!("enclave-vault: a tick took {} ms", took.as_millis());
+            let parts: Vec<String> = self
+                .parts
+                .iter()
+                .map(|(n, ms)| format!("{n} {ms}"))
+                .collect();
+            eprintln!(
+                "enclave-vault: a tick took {} ms ({})",
+                took.as_millis(),
+                parts.join(", ")
+            );
         }
     }
 }
@@ -1592,8 +1625,7 @@ pub async fn run_with(
             }
             _ = tick.tick() => {
                 ticks += 1;
-                let began = std::time::Instant::now();
-                let _slow = SlowTick(began);
+                let mut slow = SlowTick::new();
                 // Every netd gone, in a vault process of its own (not one
                 // inside the window's): the window starts it again, and
                 // with it the network.
@@ -1606,6 +1638,7 @@ pub async fn run_with(
                 // help)?
                 if ticks == 1 || ticks.is_multiple_of(20) || e.netd_silent {
                     e.check_tor().await;
+                    slow.part("tor");
                     e.push();
                 }
                 if e.idle_lock_due() {
@@ -1613,6 +1646,7 @@ pub async fn run_with(
                     e.push();
                 }
                 e.call_upkeep().await;
+                slow.part("calls");
                 // netd answers nothing until Tor is up: a request begun
                 // now would hold the engine until Tor is, and the window's
                 // commands with it. Asked again next tick.
@@ -1622,6 +1656,7 @@ pub async fn run_with(
                 // Set aside for what the window asked for, as the round is.
                 let _rounding = Arc::clone(&e.line).rounding();
                 e.ensure_mixnet(true).await;
+                slow.part("mixnet");
                 drop(_rounding);
                 if e.client.is_some() {
                     // A request is set aside once the window asks for
@@ -1629,11 +1664,14 @@ pub async fn run_with(
                     // the next tick.
                     let _rounding = Arc::clone(&e.line).rounding();
                     e.sync().await;
+                    slow.part("sync");
                     e.lan_upkeep();
                     e.push();
                     e.load_media().await;
+                    slow.part("media");
                 } else if e.joining.is_some() {
                     e.poll_join().await;
+                    slow.part("join");
                     e.push();
                 } else if e.join_waiting {
                     e.start_join().await;
