@@ -325,6 +325,10 @@ msgstr "[Áñímátéd píçtúré······]"
 msgid "Anonymous"
 msgstr "[Áñóñýmóús···]"
 
+#: enclave-vault/src/engine.rs
+msgid "Another copy of Enclave has your profile open. Waiting for it to close…"
+msgstr "[Áñóthér çópý óf Éñçlávé hás ýóúr prófílé ópéñ. Wáítíñg fór ít tó çlósé…····························]"
+
 #: enclave-vault/src/engine.rs ui/app.slint
 msgid "Another copy of Enclave is using Tor on this profile. This one continues when it closes."
 msgstr "[Áñóthér çópý óf Éñçlávé ís úsíñg Tór óñ thís prófílé. Thís óñé çóñtíñúés whéñ ít çlósés.···································]"

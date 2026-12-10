@@ -437,6 +437,45 @@ async fn a_profile_that_doesnt_open_is_never_replaced() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The profile open in one vault (a copy of Enclave still running or
+/// still closing) and a second vault started on it: the second says it is
+/// waiting, never that the profile is broken, and opens the account once
+/// the first one's window is gone (it exits). Before, it gave up after 20
+/// tries and said the profile didn't open.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_open_in_another_copy_is_waited_for() {
+    let addr = dev_server().await;
+    let dir = std::env::temp_dir().join(format!("enclave-vault-two-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let profile = dir.join("profile");
+    let (first, mut rd1, mut wr1) = start_vault(&dir, addr, &profile, "t1.sock").await;
+    frame::write_frame(
+        &mut wr1,
+        &Cmd::Create("Robin".into(), String::new()).encode(),
+    )
+    .await
+    .unwrap();
+    next_snapshot(&mut rd1, |s| s.my_name == "Robin").await;
+    let (second, mut rd2, wr2) = start_vault(&dir, addr, &profile, "t2.sock").await;
+    let s = next_snapshot(&mut rd2, |s| s.status.contains("Waiting for it to close")).await;
+    assert!(s.my_name.is_empty());
+    // The first copy's window goes: it exits, and the second opens.
+    drop(rd1);
+    drop(wr1);
+    let out = tokio::task::spawn_blocking(move || first.wait_with_output())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(out.status.success(), "{:?}", out.status);
+    let s = next_snapshot(&mut rd2, |s| s.my_name == "Robin").await;
+    assert!(!s.status.contains("didn't open"), "status: {}", s.status);
+    drop(rd2);
+    drop(wr2);
+    let _ = tokio::task::spawn_blocking(move || second.wait_with_output()).await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }

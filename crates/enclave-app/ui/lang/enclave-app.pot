@@ -323,6 +323,10 @@ msgstr ""
 msgid "Anonymous"
 msgstr ""
 
+#: enclave-vault/src/engine.rs
+msgid "Another copy of Enclave has your profile open. Waiting for it to close…"
+msgstr ""
+
 #: enclave-vault/src/engine.rs ui/app.slint
 msgid "Another copy of Enclave is using Tor on this profile. This one continues when it closes."
 msgstr ""
