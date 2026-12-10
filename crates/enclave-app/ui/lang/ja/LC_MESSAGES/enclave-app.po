@@ -1866,6 +1866,10 @@ msgid "Erase this device"
 msgstr ""
 
 #: ui/app.slint
+msgid "Erase this device and start over"
+msgstr ""
+
+#: ui/app.slint
 msgid "Erase this device. Deleting the account is done on the device that holds your recovery words."
 msgstr ""
 
@@ -3001,7 +3005,7 @@ msgstr ""
 msgid "Opening your inbox for message requests…"
 msgstr ""
 
-#: enclave-vault/src/engine.rs
+#: enclave-vault/src/engine.rs ui/app.slint
 msgid "Opening your profile…"
 msgstr ""
 
@@ -4159,6 +4163,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Talk privately."
+msgstr ""
+
+#: ui/app.slint
+msgid "Tap again to erase everything on this device"
 msgstr ""
 
 #: ui/app.slint

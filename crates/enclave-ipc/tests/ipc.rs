@@ -148,6 +148,8 @@ fn snapshot() -> Snapshot {
         usernames: true,
         username_error: "e".into(),
         can_join: true,
+        has_profile: true,
+        open_failed: true,
         join_code: "enclave:link#q".into(),
         join_words: "x y z".into(),
         recovery_alert: "3 Oct 14:02".into(),

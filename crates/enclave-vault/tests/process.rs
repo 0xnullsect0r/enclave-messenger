@@ -590,6 +590,7 @@ async fn a_profile_that_doesnt_open_is_never_replaced() {
     let (child, mut rd, mut wr) = start_vault(&dir, addr, &profile, "b1.sock").await;
     let s = next_snapshot(&mut rd, |s| s.status.contains("didn't open")).await;
     assert!(s.my_name.is_empty());
+    assert!(s.has_profile && s.open_failed, "the window offers no setup");
     frame::write_frame(
         &mut wr,
         &Cmd::Create("Robin".into(), String::new()).encode(),
@@ -607,9 +608,9 @@ async fn a_profile_that_doesnt_open_is_never_replaced() {
 
 /// The profile open in one vault (a copy of Enclave still running or
 /// still closing) and a second vault started on it: the second says it is
-/// waiting, never that the profile is broken, and opens the account once
-/// the first one's window is gone (it exits). Before, it gave up after 20
-/// tries and said the profile didn't open.
+/// waiting, never offers to set up, and opens the account once the first
+/// one's window is gone (it exits). Before, it gave up after 20 tries and
+/// the window showed setup over the account.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_profile_open_in_another_copy_is_waited_for() {
     let addr = dev_server().await;
@@ -627,6 +628,8 @@ async fn a_profile_open_in_another_copy_is_waited_for() {
     next_snapshot(&mut rd1, |s| s.my_name == "Robin").await;
     let (second, mut rd2, wr2) = start_vault(&dir, addr, &profile, "t2.sock").await;
     let s = next_snapshot(&mut rd2, |s| s.status.contains("Waiting for it to close")).await;
+    assert!(s.has_profile, "no setup over it");
+    assert!(!s.open_failed);
     assert!(s.my_name.is_empty());
     // The first copy's window goes: it exits, and the second opens.
     drop(rd1);

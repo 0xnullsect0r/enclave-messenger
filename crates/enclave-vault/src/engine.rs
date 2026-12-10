@@ -2768,8 +2768,11 @@ impl Engine {
                 self.working_secure = false;
                 self.busy = false;
             }
+            // Also when the profile on this device didn't open (it is
+            // broken, not merely in use: that is waited for), so a person
+            // isn't stuck in front of it.
             Cmd::EraseDevice => {
-                if self.client.is_some() {
+                if self.client.is_some() || self.open_error.is_some() {
                     self.erase_local();
                     self.status = "Everything on this device was erased.".into();
                 }
@@ -6433,6 +6436,9 @@ impl Engine {
             username_problem: self.username_problem.clone(),
             usernames: self.kt.is_some() || self.foundation.is_some(),
             can_join: matches!(self.mode, Mode::Server { .. }),
+            has_profile: self.client.is_some()
+                || matches!(&self.mode, Mode::Server { profile, .. } if profile.join("profile.redb").exists()),
+            open_failed: self.open_error.is_some(),
             join_code: self.join_code.clone(),
             join_words: self.join_words.clone(),
             meet_code: self.meet_code.clone(),

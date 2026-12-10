@@ -637,6 +637,8 @@ pub fn apply(ui: &AppWindow, s: &Snapshot, ledger: &Arc<Mutex<Ledger>>) {
     ui.set_link_status(crate::i18n::tr(&s.link_status).into());
     ui.set_can_link(s.can_link);
     ui.set_can_join(s.can_join);
+    ui.set_has_profile(s.has_profile);
+    ui.set_open_failed(s.open_failed);
     if ui.get_join_code().as_str() != s.join_code {
         ui.set_join_code(s.join_code.clone().into());
         if !s.join_code.is_empty() {

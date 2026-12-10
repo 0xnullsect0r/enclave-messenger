@@ -111,7 +111,7 @@ where
     // a step over Tor can delay: it gets EXIT_GRACE, then it is stopped
     // where it is (dropped: the profile closes, a write in progress is
     // rolled back). The next copy of Enclave waits for the profile meanwhile
-    // (StoreError::InUse); before, it gave up and said the profile was broken.
+    // (StoreError::InUse, "Opening…"); before, it gave up and offered setup over it.
     let mut engine = Box::pin(engine::run_with(mode, helpers, cmd_rx, out_tx));
     tokio::select! {
         () = &mut engine => {}
