@@ -10,8 +10,11 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
 - Everything was committed and fast-forwarded onto `main` on 2026-12-09 (it had been on
   `fix/stack-ops`: the 2026-11-30 "things" commit plus 48 files of uncommitted 2026-12-04 work).
   The Dec 4 work was **not built or tested before the commit**. CI runs on push; check it first.
-- Latest release: **v0.2.4** (2026-11-24). Ari's stack runs it: LXC `Enclave` 60628 in Proxmox
-  pool P606 (10.83.6.28), `~/enclave-stack`, image `ghcr.io/0xnullsect0r/enclave-server`.
+- Latest release: **v0.2.5** (tagged 2026-12-10 on b295bed). Ari's stack: LXC `Enclave` 60628 in
+  Proxmox pool P606 (ssh host `enclave`, 10.83.6.32), `/root/enclave-stack`, images
+  `ghcr.io/0xnullsect0r/enclave-server:latest` with an auto-updater container (it follows each
+  signed release within the hour; stop it first when deploying by hand:
+  `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
 ## 2026-12-10 (Claude Code): CI, obfs4, v0.2.5
 - CI on `main` (9782455): every job green; the Android dry run failed once on Maven Central 429
@@ -95,19 +98,20 @@ Driving two Android emulators to find why the app "never connects" and why taps 
   "Testers" has Andrew invited.
 
 ## Open work (in rough priority)
-1. Get CI green on `main` with the Dec 4 work. Then test on the emulators (rig below) and on a
-   real phone: taps are prompt over Snowflake; bridges on failure screens; account recovers
-   after a bridge change.
-2. Cut **v0.2.5** with it (release ritual: root Cargo.toml, both Cargo.locks via
-   `cargo update -w`, AppStream metainfo entry, both AUR PKGBUILDs, Android gradle default,
-   annotated tag `vX.Y.Z`). Then update the stack on LXC 60628 (`docker compose pull && up -d`).
-3. App Store review needs reviewer access: build the review bot `crates/enclave-review`
+1. Finish v0.2.5 if the session stopped mid-way: Release workflow green, stack deployed (backup
+   in `/root/enclave-backups/`, updater started again), Ari's Pixel updated from the signed APK.
+2. PR #40 `port/0.1.6-0.1.8`: what v0.1.6–0.1.8 shipped but main never got. Still to port:
+   7cac82b and 93a94e0 (progress bars, per-command labels, queued taps; overlaps `Line::door`).
+   Decide with Ari whether the key-file passphrase becomes an "Enclave PIN" (0.1.7 did that).
+3. Tor failing *with* bridges set shows "Tor didn't start" (5), not "blocked" (2): the home
+   screen's "Use a bridge" notice doesn't show then (Settings does).
+4. App Store review needs reviewer access: build the review bot `crates/enclave-review`
    (only a Cargo.toml so far; `LinkOffer::right_choice()` was added for it).
-4. Older open items: Weblate translations for new strings; arti's fixed 150 s bootstrap budget is
-   tight on bridged networks; the aarch64 release job has no retry (one flaky mirror killed a
-   1.5 h release once); Tor-less mode and e2e-join CI.
-5. Branches `fix/ci-green-federation`, `fix/registrar-push-keys`, `fix/windows-zip` are already
-   in `main` and can be deleted. Two Dependabot PRs (#35 actions, #36 cargo, 57 updates) are open.
+5. Dependencies: Dependabot #39 (cargo, 62 updates) breaks the build (zbus 5 `blocking` gone,
+   wasmi_ir's new build script vs deny.toml, nym/Cargo.lock): take it in parts. #35 (actions)
+   is small.
+6. Older: Weblate translations for new strings; Tor-less mode; e2e-join CI. (Done since: the
+   aarch64 job's dnf retries, a 300 s bootstrap budget, the merged fix/* branches deleted.)
 
 ## Environment notes (Ari's machines)
 - **Toolchain:** Arch's `/usr/bin/cargo` shadows rustup, even `rustup run`. Use the pinned one:
