@@ -4214,6 +4214,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "enclave-obfs4"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "cipher 0.4.4",
+ "colored",
+ "crypto_secretbox",
+ "curve25519-elligator2",
+ "digest 0.10.7",
+ "futures",
+ "getrandom 0.2.17",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "pin-project",
+ "ptrs",
+ "rand 0.8.8",
+ "rand_core 0.6.4",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "siphasher",
+ "subtle 2.6.1",
+ "thiserror 1.0.69",
+ "tokio",
+ "tokio-util",
+ "tor-bytes 0.22.0",
+ "tor-cell 0.22.0",
+ "tor-error 0.22.0",
+ "tor-llcrypto 0.22.0",
+ "tracing",
+ "x25519-dalek",
+ "zeroize",
+]
+
+[[package]]
 name = "enclave-platform"
 version = "0.2.5"
 dependencies = [
@@ -4363,13 +4400,13 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "bytes",
+ "enclave-obfs4",
  "enclave-platform",
  "enclave-sandbox",
  "enclave-tls",
  "http-body-util",
  "hyper 1.11.1",
  "hyper-util",
- "obfs4",
  "rustix 1.1.6",
  "rustls 0.23.46",
  "tokio",
@@ -10104,45 +10141,6 @@ dependencies = [
  "nym-crypto",
  "serde",
  "thiserror 2.0.21",
- "x25519-dalek",
- "zeroize",
-]
-
-[[package]]
-name = "obfs4"
-version = "0.1.0-alpha.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bde306493fef20d5b54ef209729bd0dce15a5436eefa6c1d722536dddae78a37"
-dependencies = [
- "base64 0.22.1",
- "bytes",
- "cipher 0.4.4",
- "colored",
- "crypto_secretbox",
- "curve25519-elligator2",
- "digest 0.10.7",
- "futures",
- "getrandom 0.2.17",
- "hex",
- "hkdf",
- "hmac 0.12.1",
- "pin-project",
- "ptrs",
- "rand 0.8.8",
- "rand_core 0.6.4",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "siphasher",
- "subtle 2.6.1",
- "thiserror 1.0.69",
- "tokio",
- "tokio-util",
- "tor-bytes 0.22.0",
- "tor-cell 0.22.0",
- "tor-error 0.22.0",
- "tor-llcrypto 0.22.0",
- "tracing",
  "x25519-dalek",
  "zeroize",
 ]
