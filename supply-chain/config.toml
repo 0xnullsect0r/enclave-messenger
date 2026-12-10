@@ -28,6 +28,9 @@ audit-as-crates-io = true
 [policy.i-slint-backend-android-activity]
 audit-as-crates-io = true
 
+[policy.obfs4]
+audit-as-crates-io = true
+
 [policy.ptrs]
 audit-as-crates-io = true
 

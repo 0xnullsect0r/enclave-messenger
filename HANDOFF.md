@@ -5,14 +5,27 @@ Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode sessio
 and the working tree. ZCode ran on GLM; from here on work happens in Claude Code.
 
 ## Where the code lives
-- Repo: `0xnullsect0r/enclave-messenger`, working copy on the internal NVMe "Drive 2":
-  `/run/media/aric/Drive 2/enclave-messenger` (`~/enclave-messenger` is a symlink).
-  **Drive 2 is not mounted after a reboot.** Mount it first: `udisksctl mount -b /dev/nvme0n1p1`.
+- Repo: `0xnullsect0r/enclave-messenger`, working copy on AriPC's main Linux disk at
+  `/home/aric/enclave-messenger` (moved off the old "Drive 2" NVMe; no mount step any more).
 - Everything was committed and fast-forwarded onto `main` on 2026-12-09 (it had been on
   `fix/stack-ops`: the 2026-11-30 "things" commit plus 48 files of uncommitted 2026-12-04 work).
   The Dec 4 work was **not built or tested before the commit**. CI runs on push; check it first.
 - Latest release: **v0.2.4** (2026-11-24). Ari's stack runs it: LXC `Enclave` 60628 in Proxmox
   pool P606 (10.83.6.28), `~/enclave-stack`, image `ghcr.io/0xnullsect0r/enclave-server`.
+
+## 2026-12-10 (Claude Code): CI, obfs4, v0.2.5
+- CI on `main` (9782455): every job green; the Android dry run failed once on Maven Central 429
+  and was re-run. rav1d `read_golomb` fix verified in `--release` (control with it reverted panics).
+- **obfs4 bug (real, not network):** the `obfs4` crate (0.1.0-alpha.1, the only release) parsed
+  only the *last* read of the server handshake and dropped a PrngSeed frame that arrived split.
+  Over real networks enclave-tord's built-in obfs4 bridges never connected ("handshake timed out",
+  "framing: bytes remaining on stream"); C-tor + lyrebird with the same bridges worked. Vendored as
+  `third_party/obfs4` with both fixes (`third_party/PATCHES.md`); test `obfs4_handshake_in_pieces`,
+  and `ci/tor/obfs4-interop.sh` (lyrebird server, direct and in 7-byte pieces). Even patched, the
+  crate stalls on a fast 1 MB echo and still failed through the real bridges, so **obfs4 now runs
+  in lyrebird** like Snowflake/WebTunnel (`managed::PROTOCOLS`); the Rust crate is only the
+  fallback when lyrebird can't start. Verified on AriPC: `--builtin-bridges` → IsTor on attempt 1.
+- The Live networks C-tor step's failures were `apt-get` exits (100), not Tor.
 
 ## What the last sessions were doing
 ### 2026-12-04 (ZCode, "Enclave"): Android, slow taps and blocked networks

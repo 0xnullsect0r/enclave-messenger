@@ -7402,8 +7402,6 @@ dependencies = [
 [[package]]
 name = "obfs4"
 version = "0.1.0-alpha.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bde306493fef20d5b54ef209729bd0dce15a5436eefa6c1d722536dddae78a37"
 dependencies = [
  "base64 0.22.1",
  "bytes",

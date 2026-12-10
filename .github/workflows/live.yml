@@ -84,6 +84,10 @@ jobs:
           grep -q '"IsTor":true' "$state.json"
           # Without the secret, nothing.
           ! curl -sS --max-time 30 --socks5-hostname "127.0.0.1:$port" https://check.torproject.org/api/ip
+      - name: Build lyrebird (obfs4 interop, Snowflake and WebTunnel)
+        run: ci/tor/lyrebird.sh build target/release/lyrebird
+      - name: obfs4 inside enclave-tord against lyrebird's obfs4 server (also in pieces)
+        run: ci/tor/obfs4-interop.sh target/release/lyrebird
       - name: Through Tor's built-in obfs4 bridges (obfs4 inside enclave-tord)
         run: |
           set -euo pipefail
@@ -105,8 +109,6 @@ jobs:
           done
           cat "$state.json"
           grep -q '"IsTor":true' "$state.json"
-      - name: Build lyrebird (Snowflake and WebTunnel)
-        run: ci/tor/lyrebird.sh build target/release/lyrebird
       - name: Through Tor's built-in Snowflake bridges (lyrebird, started by enclave-tord)
         run: |
           set -euo pipefail
@@ -168,7 +170,11 @@ jobs:
         run: |
           set -euo pipefail
           work=$WORK
-          sudo apt-get update >/dev/null && sudo apt-get install -y --no-install-recommends tor >/dev/null
+          # The runner's mirrors fail now and then (exit 100); try again.
+          for i in 1 2 3; do
+            sudo apt-get update >/dev/null && sudo apt-get install -y --no-install-recommends tor >/dev/null && break
+            [ "$i" = 3 ] && exit 1; echo "apt-get: try $i failed, retrying"; sleep 20
+          done
           # The package starts its own service on the default port; ours,
           # with our flags, is the one the bench rides. Stopping the service
           # races its restart, so ours stays off 9050 altogether.

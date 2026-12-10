@@ -102,7 +102,7 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
         eprintln!("enclave-tord: can't create {}", state.display());
         return ExitCode::FAILURE;
     }
-    // Snowflake and WebTunnel run in lyrebird, started now: once confined,
+    // obfs4, Snowflake and WebTunnel run in lyrebird, started now: once confined,
     // this process can't start programs. A system Tor brings its own.
     let needed = crate::managed::needed(&bridges);
     let managed = if needed.is_empty() || direct || socks.is_some() {
@@ -117,6 +117,13 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
         });
         match started {
             Ok(m) => Some(m),
+            // obfs4 alone has a fallback in this process (`obfs4pt`).
+            Err(e) if needed == ["obfs4"] => {
+                if report {
+                    eprintln!("enclave-tord: {e}; obfs4 in this process");
+                }
+                None
+            }
             Err(e) => {
                 eprintln!("enclave-tord: {e}");
                 return ExitCode::FAILURE;

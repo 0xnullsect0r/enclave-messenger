@@ -1,10 +1,12 @@
-//! Snowflake and WebTunnel bridges (`docs/09-transport.md` §7, censorship
-//! mode), through lyrebird, the Tor Project's pluggable-transport program
-//! (Go; a declared exception, shipped next to `enclave-tord` and started
-//! only when bridges of these kinds are set).
+//! Bridges' pluggable transports (`docs/09-transport.md` §7, censorship
+//! mode): obfs4, Snowflake and WebTunnel, through lyrebird, the Tor
+//! Project's pluggable-transport program (Go; a declared exception, shipped
+//! next to `enclave-tord` and started only when bridges are set).
 //!
-//! obfs4 runs in this process ([`crate::obfs4pt`]); these two have no Rust
-//! implementation. `enclave-tord` starts lyrebird itself, before it
+//! obfs4 also has a Rust implementation in this process
+//! ([`crate::obfs4pt`]), used only when lyrebird isn't there: lyrebird is
+//! the one the Tor Project's own bridges are run against. `enclave-tord`
+//! starts lyrebird itself, before it
 //! confines itself (it can't start programs afterwards), speaking the
 //! pluggable-transport protocol (pt-spec §3.2–3.3): the transports asked
 //! for go in the environment, lyrebird answers with a SOCKS5 port on
@@ -19,7 +21,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 /// The transports lyrebird runs for us.
-pub const PROTOCOLS: &[&str] = &["snowflake", "webtunnel"];
+pub const PROTOCOLS: &[&str] = &["obfs4", "snowflake", "webtunnel"];
 
 /// The program's name, next to `enclave-tord`.
 pub const BINARY: &str = "lyrebird";
@@ -257,8 +259,8 @@ mod tests {
         ]
         .map(String::from)
         .to_vec();
-        assert_eq!(needed(&lines), ["snowflake", "webtunnel"]);
-        assert!(needed(&lines[..1]).is_empty());
+        assert_eq!(needed(&lines), ["obfs4", "snowflake", "webtunnel"]);
+        assert_eq!(needed(&lines[..1]), ["obfs4"]);
         assert!(!builtin_snowflake().is_empty());
         assert!(
             builtin_snowflake()

@@ -204,6 +204,115 @@ mod tests {
         assert!(!builtin().is_empty());
     }
 
+    /// One round trip through the SOCKS5 front to an obfs4 server at
+    /// `addr` whose bridge arguments are `args` (`cert=…;iat-mode=…`),
+    /// which must echo what it gets.
+    async fn round_trip(addr: std::net::SocketAddr, args: &str, payload: &[u8]) {
+        let front = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let front_addr = front.local_addr().unwrap();
+        tokio::spawn(serve(front));
+
+        let mut c = TcpStream::connect(front_addr).await.unwrap();
+        c.write_all(&[5, 1, 2]).await.unwrap();
+        let mut r = [0u8; 2];
+        c.read_exact(&mut r).await.unwrap();
+        assert_eq!(r, [5, 2]);
+        let mut auth = vec![1, args.len() as u8];
+        auth.extend_from_slice(args.as_bytes());
+        auth.extend_from_slice(&[1, 0]);
+        c.write_all(&auth).await.unwrap();
+        c.read_exact(&mut r).await.unwrap();
+        assert_eq!(r, [1, 0]);
+        let std::net::IpAddr::V4(ip) = addr.ip() else {
+            panic!("IPv4 only here")
+        };
+        let mut req = vec![5, 1, 0, 1];
+        req.extend_from_slice(&ip.octets());
+        req.extend_from_slice(&addr.port().to_be_bytes());
+        c.write_all(&req).await.unwrap();
+        let mut rep = [0u8; 10];
+        c.read_exact(&mut rep).await.unwrap();
+        assert_eq!(rep[1], 0, "the front couldn't reach the bridge");
+        // Written and read at once, so the stream sees backpressure.
+        let (mut r, mut w) = c.into_split();
+        let out = payload.to_vec();
+        let writer = tokio::spawn(async move { w.write_all(&out).await.map(|_| w) });
+        let mut back = vec![0u8; payload.len()];
+        r.read_exact(&mut back).await.unwrap();
+        let _w = writer.await.unwrap().unwrap();
+        assert!(back == payload, "the bytes came back changed");
+    }
+
+    /// A handshake that arrives in many small reads, as it does over a real
+    /// network, completes on both sides (the `obfs4` crate parsed only the
+    /// last read; `third_party/PATCHES.md`).
+    #[tokio::test]
+    async fn obfs4_handshake_in_pieces() {
+        let builder = obfs4::ServerBuilder::<TcpStream>::default();
+        let cert = builder.client_params();
+        let server = builder.build();
+        let up = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let up_addr = up.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (t, _) = up.accept().await.unwrap();
+            let mut s = server.wrap(t).await.unwrap();
+            let mut b = vec![0u8; 3000];
+            s.read_exact(&mut b).await.unwrap();
+            s.write_all(&b).await.unwrap();
+            s.flush().await.unwrap();
+        });
+        // A relay in front of the server passing on 7 bytes at a time.
+        async fn pieces(
+            mut from: tokio::net::tcp::OwnedReadHalf,
+            mut to: tokio::net::tcp::OwnedWriteHalf,
+        ) {
+            let mut b = [0u8; 4096];
+            while let Ok(n) = from.read(&mut b).await {
+                if n == 0 {
+                    break;
+                }
+                for c in b[..n].chunks(7) {
+                    if to.write_all(c).await.is_err() {
+                        return;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                }
+            }
+            let _ = to.shutdown().await;
+        }
+        let relay = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let relay_addr = relay.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (c, _) = relay.accept().await.unwrap();
+            let u = TcpStream::connect(up_addr).await.unwrap();
+            c.set_nodelay(true).unwrap();
+            u.set_nodelay(true).unwrap();
+            let (cr, cw) = c.into_split();
+            let (ur, uw) = u.into_split();
+            tokio::spawn(pieces(cr, uw));
+            pieces(ur, cw).await;
+        });
+        let payload: Vec<u8> = (0..3000u32).map(|i| (i % 251) as u8).collect();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(50),
+            round_trip(relay_addr, &cert.replace(',', ";"), &payload),
+        )
+        .await
+        .expect("the handshake in pieces didn't complete");
+    }
+
+    /// Against lyrebird, the reference obfs4 server, when one is running
+    /// (`ci/tor/obfs4-interop.sh`): `OBFS4_INTEROP=addr cert=…;iat-mode=…`.
+    #[tokio::test]
+    #[ignore = "needs a lyrebird obfs4 server (ci/tor/obfs4-interop.sh)"]
+    async fn interop_with_lyrebird() {
+        let spec = std::env::var("OBFS4_INTEROP").expect("OBFS4_INTEROP");
+        let (addr, args) = spec.split_once(' ').expect("addr args");
+        let len = std::env::var("OBFS4_INTEROP_BYTES").map_or(20_000, |n| n.parse().unwrap());
+        let payload: Vec<u8> = (0..len).map(|i: u32| (i % 251) as u8).collect();
+        round_trip(addr.parse().unwrap(), args, &payload).await;
+    }
+
     /// arti's side of a bridge connection, against an obfs4 server from
     /// the same crate: through the SOCKS5 front, the bytes come back.
     #[tokio::test]
