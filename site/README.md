@@ -18,7 +18,7 @@ Links and the closed test's URLs are in `src/lib/site.ts`; the closed test itsel
 
 ## Not a stack of its own
 
-It is built to sit in aricummings.com's single compose stack the way `apps/perimeter-web` does:
+It was built to sit in aricummings.com's single compose stack the way `apps/perimeter-web` does:
 one more read-only container on the private network, behind the API's edge, which forwards this
 site's origin with `x-site-surface: enclave` (`src/proxy.ts` 404s any other surface and the staff
 paths, and sets a nonce CSP). The integration (origin, edge surface, admin page) is the planner's
@@ -29,7 +29,6 @@ releases page instead).
 ```sh
 bun install && bun run dev        # http://localhost:8330
 bun run test && bun run typecheck && bun run build
-docker build -t enclave-web .     # node server.js on :3000
 ```
 
 ## Moving
