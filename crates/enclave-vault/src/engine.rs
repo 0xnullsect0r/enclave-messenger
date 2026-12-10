@@ -33,6 +33,22 @@ const SCREEN_SECURITY: &str = "screen-security";
 
 /// Foreground tick (docs/09-transport.md §9.4).
 const TICK: Duration = Duration::from_secs(3);
+/// A command or a tick that takes longer is written to the log (what held
+/// the window's taps up).
+const SLOW: Duration = Duration::from_secs(2);
+
+/// Writes a tick that took longer than [`SLOW`] to the log when it ends.
+struct SlowTick(std::time::Instant);
+
+impl Drop for SlowTick {
+    fn drop(&mut self) {
+        let took = self.0.elapsed();
+        if took > SLOW {
+            eprintln!("enclave-vault: a tick took {} ms", took.as_millis());
+        }
+    }
+}
+
 /// What a round that didn't get through says, until one does.
 const OFFLINE: &str = "Offline. Messages will send when you're back.";
 
@@ -1557,7 +1573,15 @@ pub async fn run_with(
                 let Some(cmd) = cmd else { return };
                 let quiet = cmd.quiet();
                 e.handled = e.handled.wrapping_add(1);
+                // What held a tap up shows in the log (the command's kind
+                // only, never what it carries).
+                let began = std::time::Instant::now();
+                let kind = cmd.kind();
                 e.handle(cmd).await;
+                let took = began.elapsed();
+                if took > SLOW {
+                    eprintln!("enclave-vault: {kind} took {} ms", took.as_millis());
+                }
                 if !quiet {
                     e.push();
                     // Pictures wait for the next thing asked for, as they
@@ -1568,6 +1592,8 @@ pub async fn run_with(
             }
             _ = tick.tick() => {
                 ticks += 1;
+                let began = std::time::Instant::now();
+                let _slow = SlowTick(began);
                 // Every netd gone, in a vault process of its own (not one
                 // inside the window's): the window starts it again, and
                 // with it the network.
@@ -4593,10 +4619,17 @@ impl Engine {
         // What still holds the old netd lets go of it.
         self.joining = None;
         self.link_offer = None;
+        let began = std::time::Instant::now();
         crate::netd::stop_all();
+        let stopped = began.elapsed();
         let Some(net) = crate::helpers::start_netd(&self.mode) else {
             return false;
         };
+        eprintln!(
+            "enclave-vault: network started again (old netd let go in {} ms, new one started in {} ms)",
+            stopped.as_millis(),
+            (began.elapsed() - stopped).as_millis()
+        );
         let t: Arc<dyn Transport> = if *shaping {
             let s = ShapedTransport::start(net, Shaping::On(Profile::Foreground), servers);
             self.shaper = Some(Arc::clone(&s));
