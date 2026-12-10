@@ -133,21 +133,33 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
         .display_unredacted()
         .to_string();
     eprintln!("enclave-onion: {address}:{ONION_PORT} → {forward}, publishing");
-    // The address goes out once Tor says the service can be reached.
+    // The address goes out once Tor says the service can be reached. Every
+    // change of state is logged with arti's reason: a service that never
+    // publishes (stale state in `--state` did that to a push onion) says
+    // why instead of only "publishing".
     let mut events = service.status_events();
     let reachable = {
         let address = address.clone();
         let addr_path = addr_path.clone();
         async move {
             use tor_hsservice::status::State;
+            let (mut last, mut written) = (None, false);
             while let Some(s) = events.next().await {
-                if matches!(s.state(), State::Running | State::DegradedReachable) {
+                let state = s.state();
+                if last != Some(state) {
+                    last = Some(state);
+                    match s.current_problem() {
+                        Some(p) => eprintln!("enclave-onion: {state:?}: {p:?}"),
+                        None => eprintln!("enclave-onion: {state:?}"),
+                    }
+                }
+                if !written && matches!(state, State::Running | State::DegradedReachable) {
+                    written = true;
                     if let Err(e) = std::fs::write(&addr_path, format!("{address}\n")) {
                         eprintln!("enclave-onion: {}: {e}", addr_path.display());
                     } else {
                         eprintln!("enclave-onion: {address} is reachable");
                     }
-                    return;
                 }
             }
         }
