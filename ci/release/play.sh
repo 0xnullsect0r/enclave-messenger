@@ -2,7 +2,9 @@
 # Send a release's Android app bundle to Google Play (release.yml `play`):
 # one Play Developer API edit uploads Enclave-VERSION.aab and releases it on
 # a track, PLAY_TRACK (internal by default: testers get it within minutes;
-# promote it in Play Console). PLAY_SERVICE_ACCOUNT_JSON is the JSON key of
+# promote it in Play Console). PLAY_TRACK may name several tracks, comma
+# separated: `internal,alpha` releases on the internal track and on the
+# closed test ("alpha", docs/closed-test.md) in the same edit. PLAY_SERVICE_ACCOUNT_JSON is the JSON key of
 # a Google Cloud service account invited in Play Console (Users and
 # permissions) with the right to release to testing tracks (and production,
 # for PLAY_TRACK=production). Google takes an app's first bundle only by
@@ -14,7 +16,8 @@
 set -euo pipefail
 V=$1 DIST=$2
 PKG=com.aricummings.enclave
-TRACK=${PLAY_TRACK:-internal}
+TRACKS=${PLAY_TRACK:-internal}
+IFS=, read -r -a TRACK_LIST <<< "${TRACKS// /}"
 aab=$DIST/Enclave-$V.aab
 test -f "$aab"
 if [ -z "${PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
@@ -73,20 +76,22 @@ fi
 code=$(printf '%s' "$up" | get versionCode)
 echo "play: version code $code"
 
-release() {
-  printf '{"track":"%s","releases":[{"name":"%s","versionCodes":["%s"],"status":"%s"}]}' "$TRACK" "$V" "$code" "$1" \
-    | api PUT "$base/$edit/tracks/$TRACK" -H 'Content-Type: application/json' --data-binary @- > /dev/null
+release() { # TRACK STATUS
+  printf '{"track":"%s","releases":[{"name":"%s","versionCodes":["%s"],"status":"%s"}]}' "$1" "$V" "$code" "$2" \
+    | api PUT "$base/$edit/tracks/$1" -H 'Content-Type: application/json' --data-binary @- > /dev/null
 }
 status=completed
-if ! release completed 2> "$work/err"; then
-  if grep -qi 'draft app' "$work/err"; then
-    status=draft
-    release draft
-  else
-    cat "$work/err" >&2
-    exit 1
+for TRACK in "${TRACK_LIST[@]}"; do
+  if ! release "$TRACK" "$status" 2> "$work/err"; then
+    if [ "$status" = completed ] && grep -qi 'draft app' "$work/err"; then
+      status=draft
+      release "$TRACK" draft
+    else
+      cat "$work/err" >&2
+      exit 1
+    fi
   fi
-fi
+done
 
 # Google refuses to send some edits for review on its own (after a
 # rejection, say); those are committed and sent from Play Console.
@@ -96,7 +101,7 @@ if ! api POST "$base/$edit:commit" > /dev/null 2> "$work/err"; then
   echo "::warning::Google Play wants this release sent for review from Play Console (Publishing overview)"
 fi
 if [ "$status" = draft ]; then
-  echo "::warning::Google Play keeps $V as a draft on the $TRACK track until the app's first rollout: roll it out in Play Console (Testing → Internal testing)"
+  echo "::warning::Google Play keeps $V as a draft on $TRACKS until the app's first rollout: roll it out in Play Console (Test and release → Testing)"
 else
-  echo "play: $V (version code $code) is released on the $TRACK track"
+  echo "play: $V (version code $code) is released on $TRACKS"
 fi
