@@ -400,6 +400,12 @@ pub struct Snapshot {
     pub username_error: String,
     /// This device can be linked to an existing account.
     pub can_join: bool,
+    /// A profile is on this device, open or not: the window never offers
+    /// to set Enclave up again over it (while it opens, or if it didn't).
+    pub has_profile: bool,
+    /// That profile didn't open (after waiting and trying again): the
+    /// status says why.
+    pub open_failed: bool,
     /// Link code this device shows while it is being linked.
     pub join_code: String,
     /// Words to pick on the other device.
@@ -1438,6 +1444,8 @@ impl Snapshot {
             .bool(self.usernames)
             .str(&self.username_error)
             .bool(self.can_join)
+            .bool(self.has_profile)
+            .bool(self.open_failed)
             .str(&self.join_code)
             .str(&self.join_words)
             .str(&self.recovery_alert)
@@ -1764,6 +1772,8 @@ impl Snapshot {
             usernames: r.bool()?,
             username_error: r.str()?,
             can_join: r.bool()?,
+            has_profile: r.bool()?,
+            open_failed: r.bool()?,
             join_code: r.str()?,
             join_words: r.str()?,
             recovery_alert: r.str()?,

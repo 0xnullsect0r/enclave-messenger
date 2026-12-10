@@ -311,6 +311,10 @@ msgstr ""
 msgid "Anonymous"
 msgstr ""
 
+#: enclave-vault/src/engine.rs
+msgid "Another copy of Enclave has your profile open. Waiting for it to close…"
+msgstr ""
+
 #: enclave-vault/src/engine.rs ui/app.slint
 msgid "Another copy of Enclave is using Tor on this profile. This one continues when it closes."
 msgstr ""
@@ -1556,6 +1560,10 @@ msgid "Erase this device"
 msgstr ""
 
 #: ui/app.slint
+msgid "Erase this device and start over"
+msgstr ""
+
+#: ui/app.slint
 msgid "Erase this device. Deleting the account is done on the device that holds your recovery words."
 msgstr ""
 
@@ -2551,7 +2559,7 @@ msgstr ""
 msgid "Opening your inbox for message requests…"
 msgstr ""
 
-#: enclave-vault/src/engine.rs
+#: enclave-vault/src/engine.rs ui/app.slint
 msgid "Opening your profile…"
 msgstr ""
 
@@ -3497,6 +3505,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Talk privately."
+msgstr ""
+
+#: ui/app.slint
+msgid "Tap again to erase everything on this device"
 msgstr ""
 
 #: ui/app.slint

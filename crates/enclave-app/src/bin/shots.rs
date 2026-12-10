@@ -225,6 +225,8 @@ fn fixture() -> Snapshot {
         usernames: true,
         username_error: String::new(),
         can_join: false,
+        has_profile: false,
+        open_failed: false,
         join_code: String::new(),
         join_words: String::new(),
         recovery_alert: String::new(),
