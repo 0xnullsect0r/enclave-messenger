@@ -392,16 +392,26 @@ mod tests {
         std::fs::copy("/usr/bin/tail", &vault).unwrap();
         let other = dir.join("enclave-netd");
         std::fs::copy("/usr/bin/sleep", &other).unwrap();
-        let mut holder = std::process::Command::new(&vault)
-            .arg("-f")
-            .arg(profile.join("profile.redb"))
-            .stdout(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        let mut idle = std::process::Command::new(&other)
-            .arg("30")
-            .spawn()
-            .unwrap();
+        // A program just copied can't be started while another test's
+        // fork still holds the copy open for writing (ETXTBSY): tried again.
+        let spawn = |c: &mut std::process::Command| {
+            for _ in 0..100 {
+                match c.spawn() {
+                    Err(e) if e.raw_os_error() == Some(libc::ETXTBSY) => {
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                    }
+                    r => return r.unwrap(),
+                }
+            }
+            panic!("{c:?} stayed busy");
+        };
+        let mut holder = spawn(
+            std::process::Command::new(&vault)
+                .arg("-f")
+                .arg(profile.join("profile.redb"))
+                .stdout(std::process::Stdio::null()),
+        );
+        let mut idle = spawn(std::process::Command::new(&other).arg("30"));
         // Until it has the file open.
         let fd_open = || {
             std::fs::read_dir(format!("/proc/{}/fd", holder.id()))
