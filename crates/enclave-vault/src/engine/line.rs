@@ -11,10 +11,14 @@
 //!   a tap waited for the round (over a slow bridge, tens of seconds).
 //!   While a round is under way, no request is sent once a command waits:
 //!   it is set aside ([`enclave_net::NetError::SetAside`]) as one that got
-//!   no answer is, and the round goes on at the next tick. A request that
-//!   waits for its answer is let go too ([`Line::door`]), and so is the
-//!   wait for the mixnet connect ([`Line::connect`]): netd goes on with
-//!   the connect. A one-way request already sent finishes.
+//!   no answer is, and the round goes on at the next tick. A request on
+//!   its way is let go too ([`Line::door`]): one waiting for its answer,
+//!   for its turn in the shaped stream (Standard privacy sends one every
+//!   few seconds, and a round of them held a tap for ten seconds and
+//!   more), or for the mixnet connect ([`Line::connect`]; netd goes on
+//!   with it). What was let go is sent again as one that got no answer is,
+//!   with the same replay id: the server refuses it a second time and a
+//!   contact drops a duplicate.
 //! * The connect: a command's handling begins it and doesn't wait (the tap
 //!   isn't held, as long as Tor and the gateway take); what needs the
 //!   mixnet waits for it when it asks ([`Line::connected`]). The engine's
@@ -248,12 +252,12 @@ impl Line {
         Arc::clone(&inner)
     }
 
-    /// A request that waits for its answer (or for the connect under way
-    /// first): during the engine's round, let go once the window asks for
-    /// something, as one that got no answer is (`SetAside`); the engine
-    /// already sends again what got none. The request then on its way is
-    /// dropped: over a slow bridge it held the tap for as long as its
-    /// answer took (up to a minute). Outside a round it is waited for.
+    /// A request on its way (waiting for its answer, its turn in the
+    /// shaped stream, or the connect under way): during the engine's
+    /// round, let go once the window asks for something, as one that got
+    /// no answer is (`SetAside`); the engine already sends again what got
+    /// none. Over a slow bridge it held the tap for as long as its answer
+    /// took (up to a minute). Outside a round it is waited for.
     async fn door<T>(&self, f: impl std::future::Future<Output = Result<T>>) -> Result<T> {
         self.ask()?;
         if !self.rounding.load(Ordering::SeqCst) {
@@ -311,10 +315,11 @@ impl Transport for Line {
         server: &ServerId,
         request: Vec<u8>,
     ) -> Result<Option<Vec<u8>>> {
-        // Let go while it waits for the connect (nothing sent yet); once
-        // sent, a one-way request finishes (sent again, it could arrive twice).
-        self.door(self.connected()).await?;
-        self.by().exchange_oneway(server, request).await
+        self.door(async {
+            self.connected().await?;
+            self.by().exchange_oneway(server, request).await
+        })
+        .await
     }
 
     async fn exchange_deferred(
@@ -322,10 +327,11 @@ impl Transport for Line {
         server: &ServerId,
         request: Vec<u8>,
     ) -> Result<Option<Vec<u8>>> {
-        // Let go while it waits for the connect (nothing sent yet); once
-        // sent, a one-way request finishes (sent again, it could arrive twice).
-        self.door(self.connected()).await?;
-        self.by().exchange_deferred(server, request).await
+        self.door(async {
+            self.connected().await?;
+            self.by().exchange_deferred(server, request).await
+        })
+        .await
     }
 
     async fn exchange_droppable_oneway(
@@ -333,10 +339,11 @@ impl Transport for Line {
         server: &ServerId,
         request: Vec<u8>,
     ) -> Result<Option<Vec<u8>>> {
-        // Let go while it waits for the connect (nothing sent yet); once
-        // sent, a one-way request finishes (sent again, it could arrive twice).
-        self.door(self.connected()).await?;
-        self.by().exchange_droppable_oneway(server, request).await
+        self.door(async {
+            self.connected().await?;
+            self.by().exchange_droppable_oneway(server, request).await
+        })
+        .await
     }
 
     fn set_bulk(&self, on: bool) {
