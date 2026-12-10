@@ -36,7 +36,15 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
 - **Home Tor notices** (61e145c): Tor down with a bridge set → "Tor couldn't connect through
   your bridge" + the other built-in kind in one tap; failed with none → "Tor didn't start" +
   Use a bridge. This closes open item 3 in the UI. Also ported 7cac82b (meeting-code spinner,
-  linking spinner); 93a94e0 (per-command labels, queued taps) is still to port.
+  linking spinner), and 93a94e0 by hand onto main's loop (d48be62): a command over 0.7 s puts
+  its own words on the bar (`enclave-vault/src/labels.rs`, exhaustive over `Cmd`: a new command
+  needs a label), taps meanwhile listed as "Next: …" (`Out::Queued`, from
+  `Commands::waiting_labels`), Linux leftovers holding the profile ended at window start
+  (`enclave_platform::process::end_leftovers`). Only 3bf1a66 (profile in use / the Enclave PIN
+  question for Ari) is left from PR #40.
+- Live networks' "built-in obfs4 bridges" step fails on most runs today (6 of 8, before and
+  after these changes): Tor bootstraps but no exit circuit. Flaky bridges or a real problem;
+  not looked into yet. The CI queue was hours deep on 2026-12-10 evening.
 
 ## 2026-12-10 (Claude Code): CI, obfs4, v0.2.5
 - CI on `main` (9782455): every job green; the Android dry run failed once on Maven Central 429
