@@ -11,10 +11,10 @@
 //!   a tap waited for the round (over a slow bridge, tens of seconds).
 //!   While a round is under way, no request is sent once a command waits:
 //!   it is set aside ([`enclave_net::NetError::SetAside`]) as one that got
-//!   no answer is, and the round goes on at the next tick. The request on
-//!   its way finishes, except the mixnet connect ([`Line::connect`]): that
-//!   takes as long as Tor and the gateway take, so the engine is let go
-//!   and netd goes on with it.
+//!   no answer is, and the round goes on at the next tick. A request that
+//!   waits for its answer is let go too ([`Line::door`]), and so is the
+//!   wait for the mixnet connect ([`Line::connect`]): netd goes on with
+//!   the connect. A one-way request already sent finishes.
 //! * The connect: a command's handling begins it and doesn't wait (the tap
 //!   isn't held, as long as Tor and the gateway take); what needs the
 //!   mixnet waits for it when it asks ([`Line::connected`]). The engine's
@@ -248,6 +248,27 @@ impl Line {
         Arc::clone(&inner)
     }
 
+    /// A request that waits for its answer (or for the connect under way
+    /// first): during the engine's round, let go once the window asks for
+    /// something, as one that got no answer is (`SetAside`); the engine
+    /// already sends again what got none. The request then on its way is
+    /// dropped: over a slow bridge it held the tap for as long as its
+    /// answer took (up to a minute). Outside a round it is waited for.
+    async fn door<T>(&self, f: impl std::future::Future<Output = Result<T>>) -> Result<T> {
+        self.ask()?;
+        if !self.rounding.load(Ordering::SeqCst) {
+            return f.await;
+        }
+        tokio::pin!(f);
+        loop {
+            tokio::select! {
+                biased;
+                r = &mut f => return r,
+                _ = tokio::time::sleep(CONNECT_ASK) => self.ask()?,
+            }
+        }
+    }
+
     /// Whether the request is sent now.
     fn ask(&self) -> Result<()> {
         if self.rounding.load(Ordering::SeqCst) && self.commands.waiting() {
@@ -270,15 +291,19 @@ impl Drop for Rounding {
 #[async_trait::async_trait]
 impl Transport for Line {
     async fn exchange(&self, server: &ServerId, request: Vec<u8>) -> Result<Vec<u8>> {
-        self.ask()?;
-        self.connected().await?;
-        self.by().exchange(server, request).await
+        self.door(async {
+            self.connected().await?;
+            self.by().exchange(server, request).await
+        })
+        .await
     }
 
     async fn exchange_droppable(&self, server: &ServerId, request: Vec<u8>) -> Result<Vec<u8>> {
-        self.ask()?;
-        self.connected().await?;
-        self.by().exchange_droppable(server, request).await
+        self.door(async {
+            self.connected().await?;
+            self.by().exchange_droppable(server, request).await
+        })
+        .await
     }
 
     async fn exchange_oneway(
@@ -286,8 +311,9 @@ impl Transport for Line {
         server: &ServerId,
         request: Vec<u8>,
     ) -> Result<Option<Vec<u8>>> {
-        self.ask()?;
-        self.connected().await?;
+        // Let go while it waits for the connect (nothing sent yet); once
+        // sent, a one-way request finishes (sent again, it could arrive twice).
+        self.door(self.connected()).await?;
         self.by().exchange_oneway(server, request).await
     }
 
@@ -296,8 +322,9 @@ impl Transport for Line {
         server: &ServerId,
         request: Vec<u8>,
     ) -> Result<Option<Vec<u8>>> {
-        self.ask()?;
-        self.connected().await?;
+        // Let go while it waits for the connect (nothing sent yet); once
+        // sent, a one-way request finishes (sent again, it could arrive twice).
+        self.door(self.connected()).await?;
         self.by().exchange_deferred(server, request).await
     }
 
@@ -306,8 +333,9 @@ impl Transport for Line {
         server: &ServerId,
         request: Vec<u8>,
     ) -> Result<Option<Vec<u8>>> {
-        self.ask()?;
-        self.connected().await?;
+        // Let go while it waits for the connect (nothing sent yet); once
+        // sent, a one-way request finishes (sent again, it could arrive twice).
+        self.door(self.connected()).await?;
         self.by().exchange_droppable_oneway(server, request).await
     }
 
@@ -316,9 +344,11 @@ impl Transport for Line {
     }
 
     async fn server_key(&self, server: &ServerId) -> Result<ServerKey> {
-        self.ask()?;
-        self.connected().await?;
-        self.by().server_key(server).await
+        self.door(async {
+            self.connected().await?;
+            self.by().server_key(server).await
+        })
+        .await
     }
 
     fn set_route(&self, server: ServerId, route: Route) {
@@ -404,12 +434,18 @@ mod tests {
         connects: AtomicUsize,
         gate: tokio::sync::Notify,
         gateway: AtomicBool,
+        /// Exchanges wait for `answer` (a slow bridge).
+        slow: AtomicBool,
+        answer: tokio::sync::Notify,
     }
 
     #[async_trait::async_trait]
     impl Transport for Fake {
         async fn exchange(&self, _: &ServerId, _: Vec<u8>) -> Result<Vec<u8>> {
             self.asked.fetch_add(1, Ordering::SeqCst);
+            if self.slow.load(Ordering::SeqCst) {
+                self.answer.notified().await;
+            }
             Ok(self.name.as_bytes().to_vec())
         }
         async fn server_key(&self, _: &ServerId) -> Result<ServerKey> {
@@ -653,5 +689,77 @@ mod tests {
             .unwrap();
         assert_eq!(r.unwrap(), b"netd");
         assert_eq!(f.asked.load(Ordering::SeqCst), 1);
+    }
+
+    /// A request on its way over a slow bridge: during the round, the
+    /// window's tap no longer waits for its answer. It is let go, as one
+    /// that got no answer is; outside a round it is waited for.
+    #[tokio::test]
+    async fn a_request_on_its_way_is_let_go_for_a_tap() {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let (f, t) = fake("netd");
+        f.slow.store(true, Ordering::SeqCst);
+        let line = Arc::new(Line::new(t, Commands::new(rx)));
+        let transport: Shared = line.clone();
+        let round = Arc::clone(&line).rounding();
+        let request = {
+            let t = Arc::clone(&transport);
+            tokio::spawn(async move { t.exchange(&[1; 16], Vec::new()).await })
+        };
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(f.asked.load(Ordering::SeqCst), 1);
+        assert!(!request.is_finished());
+        tx.send(Cmd::Reattach).unwrap();
+        let r = tokio::time::timeout(Duration::from_secs(5), request)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(r, Err(NetError::SetAside)));
+        drop(round);
+
+        // Outside a round, waited for, command or not.
+        let request = {
+            let t = Arc::clone(&transport);
+            tokio::spawn(async move { t.exchange(&[1; 16], Vec::new()).await })
+        };
+        tokio::time::sleep(CONNECT_ASK * 3).await;
+        assert!(!request.is_finished());
+        f.answer.notify_one();
+        let r = tokio::time::timeout(Duration::from_secs(5), request)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(r.unwrap(), b"netd");
+    }
+
+    /// A request waiting for the mixnet connect under way is let go too.
+    #[tokio::test]
+    async fn a_request_waiting_for_the_connect_is_let_go_for_a_tap() {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let (f, t) = fake("netd");
+        let line = Arc::new(Line::new(t, Commands::new(rx)));
+        let transport: Shared = line.clone();
+        line.wait_for_connect(false);
+        transport.connect_mixnet(Vec::new()).await.unwrap();
+        let round = Arc::clone(&line).rounding();
+        let request = {
+            let t = Arc::clone(&transport);
+            tokio::spawn(async move { t.exchange_oneway(&[1; 16], Vec::new()).await })
+        };
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        assert!(!request.is_finished());
+        tx.send(Cmd::Reattach).unwrap();
+        let r = tokio::time::timeout(Duration::from_secs(5), request)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(r, Err(NetError::SetAside)));
+        assert_eq!(f.connects.load(Ordering::SeqCst), 1);
+        drop(round);
+        f.gate.notify_one();
     }
 }
