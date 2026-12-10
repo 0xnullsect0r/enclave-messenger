@@ -593,6 +593,17 @@ impl Transport for Routed {
 /// first and says so, not netd's timeout.
 const TOR_BOOTSTRAP: std::time::Duration = std::time::Duration::from_secs(360);
 
+/// What waiting for Tor ends with when the vault let go of netd.
+const VAULT_GONE: &str = "the vault let go of netd";
+
+/// Once the vault has closed netd's input (stopped it: the network started
+/// again), looked at without reading it.
+async fn vault_gone(input: &std::fs::File) {
+    while !enclave_platform::process::hung_up(input) {
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+}
+
 /// Start `enclave-tord` keeping its state in `state` (`docs/09-transport.md`
 /// §1), as the carrier of netd's requests; [`enclave_tord::launch::Starting::ready`]
 /// says when Tor is up. `direct` (development) dials without Tor. `socks`
@@ -737,6 +748,11 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
     else {
         return ExitCode::FAILURE;
     };
+    // The vault's line, taken now: while Tor comes up netd looks at it to
+    // learn whether the vault still wants it ([`vault_gone`]).
+    let Ok(io) = enclave_platform::process::stdio() else {
+        return ExitCode::FAILURE;
+    };
     // Tor and the mixnet client start before the sandbox forbids starting
     // programs.
     let flag = |n: &str| {
@@ -800,10 +816,21 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
                 tor_pending = Some(s);
                 Ok(None)
             }
-            Ok(s) => rt.block_on(s.ready(TOR_BOOTSTRAP)).map(Some),
+            // Up to minutes over a slow bridge, and the vault may start the
+            // network again meanwhile (a bridge set): then netd goes, and
+            // its tord with it, which lets go of Tor's state directory for
+            // the next one. It used to stay until Tor gave up, and the next
+            // Tor waited for it ("another copy of Enclave is using Tor").
+            Ok(s) => rt.block_on(async {
+                tokio::select! {
+                    r = s.ready(TOR_BOOTSTRAP) => r.map(Some),
+                    () = vault_gone(&io.input) => Err(VAULT_GONE.to_string()),
+                }
+            }),
             Err(e) => Err(e),
         };
         match started {
+            Err(e) if e == VAULT_GONE => return ExitCode::SUCCESS,
             Ok(Some(t)) => {
                 let _ = tor_tx.send(TorUp::Up(t.carrier.clone()));
                 tor = Some(t);
@@ -951,9 +978,10 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
             }
         });
     }
-    let Ok((mut stdin, mut stdout)) = enclave_ipc::stdio::stdio() else {
-        return ExitCode::FAILURE;
-    };
+    let (mut stdin, mut stdout) = (
+        tokio::fs::File::from_std(io.input),
+        tokio::fs::File::from_std(io.output),
+    );
     rt.block_on(async move {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
         let writer = tokio::spawn(async move {

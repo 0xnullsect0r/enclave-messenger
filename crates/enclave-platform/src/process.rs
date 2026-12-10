@@ -206,6 +206,36 @@ pub fn hold(io: &impl std::os::windows::io::AsHandle) -> Option<Held> {
     io.as_handle().try_clone_to_owned().ok()
 }
 
+/// Whether the other end of `io` (a helper's input) has hung up: the parent
+/// closed it, or shut its socket down ([`shut_down`]). Looked at without
+/// reading, so what the parent already sent stays to be read. A helper that
+/// waits on something else first (netd on Tor coming up) looks here to
+/// learn it isn't wanted any more. Always `false` where it can't be told
+/// (Windows: there helpers are programs, and closing is ending).
+#[cfg(unix)]
+pub fn hung_up(io: &impl std::os::fd::AsFd) -> bool {
+    use std::os::fd::AsRawFd;
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let ended = libc::POLLHUP | libc::POLLERR | libc::POLLRDHUP;
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    let ended = libc::POLLHUP | libc::POLLERR;
+    let mut p = libc::pollfd {
+        fd: io.as_fd().as_raw_fd(),
+        events: ended | libc::POLLIN,
+        revents: 0,
+    };
+    // SAFETY: poll reads and writes the one pollfd we own for the length
+    // given (1) and returns at once (timeout 0); the descriptor is borrowed
+    // for the call and stays open.
+    let n = unsafe { libc::poll(&raw mut p, 1, 0) };
+    n > 0 && p.revents & ended != 0
+}
+/// Whether the other end of `io` has hung up (never told on Windows).
+#[cfg(windows)]
+pub fn hung_up(_io: &impl std::os::windows::io::AsHandle) -> bool {
+    false
+}
+
 /// Run the registered helper `name` with `args` on a thread of its own,
 /// reading and writing `io`: in a helper process of the app's, on the
 /// connection the app handed over ([`Remote`]).
@@ -286,5 +316,31 @@ mod tests {
             .map(Result::unwrap)
             .collect();
         assert_eq!(lines, ["args a b", "echo hello"]);
+    }
+
+    /// A helper's input, a pipe or a socket: not hung up while the parent
+    /// holds it, data waiting or not; hung up once it closed it or shut
+    /// the socket down, with what it sent still there to read.
+    #[cfg(unix)]
+    #[test]
+    fn a_closed_input_is_told_without_reading_it() {
+        use std::io::Read;
+        let (r, mut w) = std::io::pipe().unwrap();
+        assert!(!super::hung_up(&r));
+        w.write_all(b"x").unwrap();
+        assert!(!super::hung_up(&r));
+        drop(w);
+        assert!(super::hung_up(&r));
+        let mut b = Vec::new();
+        (&r).read_to_end(&mut b).unwrap();
+        assert_eq!(b, b"x");
+
+        let (mut ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+        assert!(!super::hung_up(&theirs));
+        ours.write_all(b"y").unwrap();
+        assert!(!super::hung_up(&theirs));
+        // The parent's shutdown, with a descriptor of it still open.
+        super::shut_down(&super::hold(&ours).unwrap());
+        assert!(super::hung_up(&theirs));
     }
 }
