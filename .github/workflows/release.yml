@@ -657,7 +657,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - id: merge
         name: One tag per image for both architectures, signed (keyless)
         env:
@@ -848,7 +848,7 @@ jobs:
           cargo run -q --release -p enclave-admin -- release targets "$RUNNER_TEMP/targets" \
             --tag "$TAG" --version "$(( $(date +%s) / 60 ))" --valid-days 365 \
             --out dist/enclave-targets.unsigned
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sigstore bundles for the sums (keyless)
         if: needs.prepare.outputs.dry != 'true'
         run: |
