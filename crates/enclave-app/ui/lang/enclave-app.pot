@@ -468,6 +468,10 @@ msgid "Bridge "
 msgstr ""
 
 #: ui/app.slint
+msgid "Bridge settings"
+msgstr ""
+
+#: ui/app.slint
 msgid "Bring your account back"
 msgstr ""
 
@@ -1416,6 +1420,10 @@ msgid "Enclave can't confirm it was them who did this. Check the security code i
 msgstr ""
 
 #: ui/app.slint
+msgid "Enclave can't reach the private network without it. Restart Enclave; if it happens again, a bridge may help."
+msgstr ""
+
+#: ui/app.slint
 msgid "Enclave can't reach the private network. It can use a backup route through Tor until the network is back: your server still can't read your messages, and nobody learns where you are, but someone watching the internet closely could more easily tell when you and your contacts talk."
 msgstr ""
 
@@ -2105,6 +2113,10 @@ msgstr ""
 
 #: enclave-vault/src/engine/web.rs
 msgid "Making a link preview…"
+msgstr ""
+
+#: ui/app.slint
+msgid "Making your code…"
 msgstr ""
 
 #: ui/app.slint
@@ -3372,6 +3384,10 @@ msgid "Snowflake"
 msgstr ""
 
 #: ui/app.slint
+msgid "Snowflake didn't get through from this network. The built-in bridges may."
+msgstr ""
+
+#: ui/app.slint
 msgid "Snowflake ✓"
 msgstr ""
 
@@ -3629,6 +3645,10 @@ msgstr ""
 
 #: enclave-vault/src/engine.rs
 msgid "The backup on your server is deleted."
+msgstr ""
+
+#: ui/app.slint
+msgid "The built-in bridges didn't get through from this network. Snowflake often does, though it can take a few minutes."
 msgstr ""
 
 #: enclave-vault/src/engine/calling.rs
@@ -3972,6 +3992,14 @@ msgid "Tor couldn't connect from this network. A bridge can get around the block
 msgstr ""
 
 #: ui/app.slint
+msgid "Tor couldn't connect through your bridge"
+msgstr ""
+
+#: ui/app.slint
+msgid "Tor didn't start"
+msgstr ""
+
+#: ui/app.slint
 msgid "Tor didn't start. Restart Enclave, or set a bridge below."
 msgstr ""
 
@@ -4020,6 +4048,10 @@ msgid "Transcription isn't available here."
 msgstr ""
 
 #: ui/app.slint
+msgid "Try Snowflake"
+msgstr ""
+
+#: ui/app.slint
 msgid "Try a bridge"
 msgstr ""
 
@@ -4029,6 +4061,10 @@ msgstr ""
 
 #: enclave-vault/src/engine.rs
 msgid "Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call."
+msgstr ""
+
+#: ui/app.slint
+msgid "Try the built-in bridges"
 msgstr ""
 
 #: ui/app.slint
@@ -4521,6 +4557,10 @@ msgstr ""
 
 #: enclave-vault/src/engine.rs
 msgid "Your backup is too large to save from here. Keep one on your server instead."
+msgstr ""
+
+#: ui/app.slint
+msgid "Your bridge didn't answer. It may be offline, or blocked here too."
 msgstr ""
 
 #: ui/app.slint

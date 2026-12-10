@@ -470,6 +470,10 @@ msgid "Bridge "
 msgstr "[Brídgé ··]"
 
 #: ui/app.slint
+msgid "Bridge settings"
+msgstr "[Brídgé séttíñgs······]"
+
+#: ui/app.slint
 msgid "Bring your account back"
 msgstr "[Bríñg ýóúr áççóúñt báçk·········]"
 
@@ -1418,6 +1422,10 @@ msgid "Enclave can't confirm it was them who did this. Check the security code i
 msgstr "[Éñçlávé çáñ't çóñfírm ít wás thém whó díd thís. Çhéçk thé séçúrítý çódé íñ pérsóñ béfóré sháríñg áñýthíñg príváté.·············································]"
 
 #: ui/app.slint
+msgid "Enclave can't reach the private network without it. Restart Enclave; if it happens again, a bridge may help."
+msgstr "[Éñçlávé çáñ't réáçh thé príváté ñétwórk wíthóút ít. Réstárt Éñçlávé; íf ít háppéñs ágáíñ, á brídgé máý hélp.···········································]"
+
+#: ui/app.slint
 msgid "Enclave can't reach the private network. It can use a backup route through Tor until the network is back: your server still can't read your messages, and nobody learns where you are, but someone watching the internet closely could more easily tell when you and your contacts talk."
 msgstr "[Éñçlávé çáñ't réáçh thé príváté ñétwórk. Ít çáñ úsé á báçkúp róúté thróúgh Tór úñtíl thé ñétwórk ís báçk: ýóúr sérvér stíll çáñ't réád ýóúr mésságés, áñd ñóbódý léárñs whéré ýóú áré, bút sóméóñé wátçhíñg thé íñtérñét çlósélý çóúld móré éásílý téll whéñ ýóú áñd ýóúr çóñtáçts tálk.················································································································]"
 
@@ -2108,6 +2116,10 @@ msgstr "[Máké ··{} áñ ádmíñ···]"
 #: enclave-vault/src/engine/web.rs
 msgid "Making a link preview…"
 msgstr "[Mákíñg á líñk prévíéw…········]"
+
+#: ui/app.slint
+msgid "Making your code…"
+msgstr "[Mákíñg ýóúr çódé…······]"
 
 #: ui/app.slint
 msgid "Making your invite link…"
@@ -3374,6 +3386,10 @@ msgid "Snowflake"
 msgstr "[Sñówfláké···]"
 
 #: ui/app.slint
+msgid "Snowflake didn't get through from this network. The built-in bridges may."
+msgstr "[Sñówfláké dídñ't gét thróúgh fróm thís ñétwórk. Thé búílt-íñ brídgés máý.·····························]"
+
+#: ui/app.slint
 msgid "Snowflake ✓"
 msgstr "[Sñówfláké ✓····]"
 
@@ -3632,6 +3648,10 @@ msgstr "[Thát's ýóúr pássphrásé. Çhóósé áñóthér émérgéñçý P
 #: enclave-vault/src/engine.rs
 msgid "The backup on your server is deleted."
 msgstr "[Thé báçkúp óñ ýóúr sérvér ís délétéd.··············]"
+
+#: ui/app.slint
+msgid "The built-in bridges didn't get through from this network. Snowflake often does, though it can take a few minutes."
+msgstr "[Thé búílt-íñ brídgés dídñ't gét thróúgh fróm thís ñétwórk. Sñówfláké óftéñ dóés, thóúgh ít çáñ táké á féw míñútés.·············································]"
 
 #: enclave-vault/src/engine/calling.rs
 msgid "The call couldn't be set up."
@@ -3974,6 +3994,14 @@ msgid "Tor couldn't connect from this network. A bridge can get around the block
 msgstr "[Tór çóúldñ't çóññéçt fróm thís ñétwórk. Á brídgé çáñ gét áróúñd thé blóçk.·····························]"
 
 #: ui/app.slint
+msgid "Tor couldn't connect through your bridge"
+msgstr "[Tór çóúldñ't çóññéçt thróúgh ýóúr brídgé················]"
+
+#: ui/app.slint
+msgid "Tor didn't start"
+msgstr "[Tór dídñ't stárt······]"
+
+#: ui/app.slint
 msgid "Tor didn't start. Restart Enclave, or set a bridge below."
 msgstr "[Tór dídñ't stárt. Réstárt Éñçlávé, ór sét á brídgé bélów.······················]"
 
@@ -4022,6 +4050,10 @@ msgid "Transcription isn't available here."
 msgstr "[Tráñsçríptíóñ ísñ't áváíláblé héré.··············]"
 
 #: ui/app.slint
+msgid "Try Snowflake"
+msgstr "[Trý Sñówfláké·····]"
+
+#: ui/app.slint
 msgid "Try a bridge"
 msgstr "[Trý á brídgé····]"
 
@@ -4032,6 +4064,10 @@ msgstr "[Trý ágáíñ···]"
 #: enclave-vault/src/engine.rs
 msgid "Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call."
 msgstr "[Trý thé \"Çhéçk çódé\" búttóñ ábóvé. Wíth á réál pérsóñ ýóú'd çómpáré thósé ñúmbérs fáçé tó fáçé ór óñ á çáll.···········································]"
+
+#: ui/app.slint
+msgid "Try the built-in bridges"
+msgstr "[Trý thé búílt-íñ brídgés·········]"
 
 #: ui/app.slint
 msgid "Turn away"
@@ -4524,6 +4560,10 @@ msgstr "[Ýóúr áççóúñt wás líñkéd tó ··········{}. Íf th
 #: enclave-vault/src/engine.rs
 msgid "Your backup is too large to save from here. Keep one on your server instead."
 msgstr "[Ýóúr báçkúp ís tóó lárgé tó sávé fróm héré. Kéép óñé óñ ýóúr sérvér íñstéád.······························]"
+
+#: ui/app.slint
+msgid "Your bridge didn't answer. It may be offline, or blocked here too."
+msgstr "[Ýóúr brídgé dídñ't áñswér. Ít máý bé ófflíñé, ór blóçkéd héré tóó.··························]"
 
 #: ui/app.slint
 msgid "Your code"

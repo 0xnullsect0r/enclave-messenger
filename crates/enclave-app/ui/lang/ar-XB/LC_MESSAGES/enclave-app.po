@@ -470,6 +470,10 @@ msgid "Bridge "
 msgstr "‫Bridge ‬"
 
 #: ui/app.slint
+msgid "Bridge settings"
+msgstr "‫Bridge settings‬"
+
+#: ui/app.slint
 msgid "Bring your account back"
 msgstr "‫Bring your account back‬"
 
@@ -1418,6 +1422,10 @@ msgid "Enclave can't confirm it was them who did this. Check the security code i
 msgstr "‫Enclave can't confirm it was them who did this. Check the security code in person before sharing anything private.‬"
 
 #: ui/app.slint
+msgid "Enclave can't reach the private network without it. Restart Enclave; if it happens again, a bridge may help."
+msgstr "‫Enclave can't reach the private network without it. Restart Enclave; if it happens again, a bridge may help.‬"
+
+#: ui/app.slint
 msgid "Enclave can't reach the private network. It can use a backup route through Tor until the network is back: your server still can't read your messages, and nobody learns where you are, but someone watching the internet closely could more easily tell when you and your contacts talk."
 msgstr "‫Enclave can't reach the private network. It can use a backup route through Tor until the network is back: your server still can't read your messages, and nobody learns where you are, but someone watching the internet closely could more easily tell when you and your contacts talk.‬"
 
@@ -2108,6 +2116,10 @@ msgstr "‫Make ‬{}‫ an admin‬"
 #: enclave-vault/src/engine/web.rs
 msgid "Making a link preview…"
 msgstr "‫Making a link preview…‬"
+
+#: ui/app.slint
+msgid "Making your code…"
+msgstr "‫Making your code…‬"
 
 #: ui/app.slint
 msgid "Making your invite link…"
@@ -3374,6 +3386,10 @@ msgid "Snowflake"
 msgstr "‫Snowflake‬"
 
 #: ui/app.slint
+msgid "Snowflake didn't get through from this network. The built-in bridges may."
+msgstr "‫Snowflake didn't get through from this network. The built-in bridges may.‬"
+
+#: ui/app.slint
 msgid "Snowflake ✓"
 msgstr "‫Snowflake ✓‬"
 
@@ -3632,6 +3648,10 @@ msgstr "‫That's your passphrase. Choose another emergency PIN.‬"
 #: enclave-vault/src/engine.rs
 msgid "The backup on your server is deleted."
 msgstr "‫The backup on your server is deleted.‬"
+
+#: ui/app.slint
+msgid "The built-in bridges didn't get through from this network. Snowflake often does, though it can take a few minutes."
+msgstr "‫The built-in bridges didn't get through from this network. Snowflake often does, though it can take a few minutes.‬"
 
 #: enclave-vault/src/engine/calling.rs
 msgid "The call couldn't be set up."
@@ -3974,6 +3994,14 @@ msgid "Tor couldn't connect from this network. A bridge can get around the block
 msgstr "‫Tor couldn't connect from this network. A bridge can get around the block.‬"
 
 #: ui/app.slint
+msgid "Tor couldn't connect through your bridge"
+msgstr "‫Tor couldn't connect through your bridge‬"
+
+#: ui/app.slint
+msgid "Tor didn't start"
+msgstr "‫Tor didn't start‬"
+
+#: ui/app.slint
 msgid "Tor didn't start. Restart Enclave, or set a bridge below."
 msgstr "‫Tor didn't start. Restart Enclave, or set a bridge below.‬"
 
@@ -4022,6 +4050,10 @@ msgid "Transcription isn't available here."
 msgstr "‫Transcription isn't available here.‬"
 
 #: ui/app.slint
+msgid "Try Snowflake"
+msgstr "‫Try Snowflake‬"
+
+#: ui/app.slint
 msgid "Try a bridge"
 msgstr "‫Try a bridge‬"
 
@@ -4032,6 +4064,10 @@ msgstr "‫Try again‬"
 #: enclave-vault/src/engine.rs
 msgid "Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call."
 msgstr "‫Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call.‬"
+
+#: ui/app.slint
+msgid "Try the built-in bridges"
+msgstr "‫Try the built-in bridges‬"
 
 #: ui/app.slint
 msgid "Turn away"
@@ -4524,6 +4560,10 @@ msgstr "‫Your account was linked to ‬{}‫. If that wasn't you, remove it no
 #: enclave-vault/src/engine.rs
 msgid "Your backup is too large to save from here. Keep one on your server instead."
 msgstr "‫Your backup is too large to save from here. Keep one on your server instead.‬"
+
+#: ui/app.slint
+msgid "Your bridge didn't answer. It may be offline, or blocked here too."
+msgstr "‫Your bridge didn't answer. It may be offline, or blocked here too.‬"
 
 #: ui/app.slint
 msgid "Your code"
