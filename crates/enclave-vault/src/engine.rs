@@ -634,6 +634,8 @@ const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 /// Tries to open the profile at start, a second apart, before saying it
 /// didn't open.
 const OPEN_TRIES: u32 = 20;
+/// What the window says while another copy of Enclave has the profile open.
+const IN_USE: &str = "Another copy of Enclave has your profile open. Waiting for it to close…";
 const OPEN_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// How often how Tor is doing is asked while the account is set up, for
@@ -1529,6 +1531,7 @@ pub async fn run_with(
         // its keystore session) or a keyring the desktop unlocks a moment
         // after login: tried again for a while before it counts.
         let mut tries = 0;
+        let mut waiting = false;
         loop {
             match Client::open(e.options(None), Arc::clone(&e.transport)) {
                 Ok(mut c) => {
@@ -1540,6 +1543,22 @@ pub async fn run_with(
                 Err(CoreError::Store(enclave_store::StoreError::Crypto)) => {
                     e.locked = true;
                     e.passphrase_set = true;
+                }
+                // Another copy of Enclave has it open (one still closing,
+                // which gives itself `EXIT_GRACE` once its window is gone,
+                // or one still running): wait for it as long as it takes.
+                // The profile is fine, and is never counted as broken.
+                Err(CoreError::Store(enclave_store::StoreError::InUse)) => {
+                    if !waiting {
+                        waiting = true;
+                        eprintln!(
+                            "enclave-vault: the profile is open in another copy of Enclave; waiting for it"
+                        );
+                        e.status = IN_USE.into();
+                        e.push();
+                    }
+                    tokio::time::sleep(OPEN_RETRY).await;
+                    continue;
                 }
                 Err(err) if tries < OPEN_TRIES => {
                     tries += 1;
@@ -1561,7 +1580,7 @@ pub async fn run_with(
             }
             break;
         }
-        if e.open_error.is_none() && e.status == "Opening your profile…" {
+        if e.open_error.is_none() && (e.status == "Opening your profile…" || e.status == IN_USE) {
             e.status.clear();
         }
         e.load_lock();
@@ -2582,8 +2601,11 @@ impl Engine {
                 self.working_secure = false;
                 self.busy = false;
             }
+            // Also when the profile on this device didn't open (it is
+            // broken, not merely in use: that is waited for), so a person
+            // isn't stuck in front of it.
             Cmd::EraseDevice => {
-                if self.client.is_some() {
+                if self.client.is_some() || self.open_error.is_some() {
                     self.erase_local();
                     self.status = "Everything on this device was erased.".into();
                 }
@@ -5929,6 +5951,9 @@ impl Engine {
             username_problem: self.username_problem.clone(),
             usernames: self.kt.is_some() || self.foundation.is_some(),
             can_join: matches!(self.mode, Mode::Server { .. }),
+            has_profile: self.client.is_some()
+                || matches!(&self.mode, Mode::Server { profile, .. } if profile.join("profile.redb").exists()),
+            open_failed: self.open_error.is_some(),
             join_code: self.join_code.clone(),
             join_words: self.join_words.clone(),
             meet_code: self.meet_code.clone(),

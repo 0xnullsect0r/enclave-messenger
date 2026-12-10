@@ -1587,6 +1587,12 @@ export component AppWindow inherits Window {
     }
     callback cancel-join();
     in property <bool> can-join;
+    // A profile is on this device (open or not): setup is never offered
+    // over it; and it didn't open.
+    in property <bool> has-profile;
+    in property <bool> open-failed;
+    // "Erase this device and start over" was tapped once.
+    in-out property <bool> confirm-erase;
     in property <string> join-code;
     in property <image> join-qr;
     in property <string> join-words;
@@ -1900,16 +1906,19 @@ export component AppWindow inherits Window {
                     // Why an existing profile didn't open, rather than a fresh
                     // start that says nothing.
                     if root.status-line != "": Secondary { text: root.status-line; }
-                    if !root.vault-ready: HorizontalLayout {
+                    if !root.vault-ready || (root.has-profile && !root.open-failed): HorizontalLayout {
                         alignment: start;
                         spacing: Tokens.space-s;
                         Spinner { }
-                        Secondary { text: @tr("Opening Enclave…"); horizontal-stretch: 1; }
+                        Secondary { text: root.has-profile ? @tr("Opening your profile…") : @tr("Opening Enclave…"); horizontal-stretch: 1; }
                     }
                     if !root.vault-ready && root.slow-start: Secondary {
                         text: @tr("This is taking longer than it should. If it stays like this, copy Enclave's log and send it to whoever helps you with Enclave.");
                     }
-                    if root.vault-ready: HorizontalLayout {
+                    // Never over a profile on this device: it is opening (an
+                    // older copy of Enclave may still be closing), or it
+                    // didn't, and the way out is below.
+                    if root.vault-ready && !root.has-profile: HorizontalLayout {
                         alignment: start;
                         spacing: Tokens.space-s;
                         PrimaryButton { text: @tr("Get started"); clicked => { root.get-started(); } }
@@ -1920,7 +1929,19 @@ export component AppWindow inherits Window {
                         alignment: start;
                         QuietButton { text: @tr("Copy log"); outlined: true; clicked => { root.copy-log(); } }
                     }
-                    if root.vault-ready && root.can-join: HorizontalLayout {
+                    // The way out of a profile that won't open (broken, not in
+                    // use: that is waited for): erase it, after a second tap.
+                    if root.has-profile && root.open-failed: HorizontalLayout {
+                        alignment: start;
+                        QuietButton {
+                            text: root.confirm-erase ? @tr("Tap again to erase everything on this device") : @tr("Erase this device and start over");
+                            danger: true;
+                            clicked => {
+                                if root.confirm-erase { root.confirm-erase = false; root.erase-device(); } else { root.confirm-erase = true; }
+                            }
+                        }
+                    }
+                    if root.vault-ready && root.can-join && !root.has-profile: HorizontalLayout {
                         alignment: start;
                         QuietButton { text: @tr("Restore from a backup"); clicked => { root.screen = Screen.restore; } }
                     }

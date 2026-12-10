@@ -313,6 +313,10 @@ msgstr "[Áñímátéd píçtúré······]"
 msgid "Anonymous"
 msgstr "[Áñóñýmóús···]"
 
+#: enclave-vault/src/engine.rs
+msgid "Another copy of Enclave has your profile open. Waiting for it to close…"
+msgstr "[Áñóthér çópý óf Éñçlávé hás ýóúr prófílé ópéñ. Wáítíñg fór ít tó çlósé…····························]"
+
 #: enclave-vault/src/engine.rs ui/app.slint
 msgid "Another copy of Enclave is using Tor on this profile. This one continues when it closes."
 msgstr "[Áñóthér çópý óf Éñçlávé ís úsíñg Tór óñ thís prófílé. Thís óñé çóñtíñúés whéñ ít çlósés.···································]"
@@ -1558,6 +1562,10 @@ msgid "Erase this device"
 msgstr "[Érásé thís dévíçé······]"
 
 #: ui/app.slint
+msgid "Erase this device and start over"
+msgstr "[Érásé thís dévíçé áñd stárt óvér············]"
+
+#: ui/app.slint
 msgid "Erase this device. Deleting the account is done on the device that holds your recovery words."
 msgstr "[Érásé thís dévíçé. Délétíñg thé áççóúñt ís dóñé óñ thé dévíçé thát hólds ýóúr réçóvérý wórds.·····································]"
 
@@ -2553,7 +2561,7 @@ msgstr "[Ópéñíñg thís wéék's íñbóx…··········]"
 msgid "Opening your inbox for message requests…"
 msgstr "[Ópéñíñg ýóúr íñbóx fór mésságé réqúésts…················]"
 
-#: enclave-vault/src/engine.rs
+#: enclave-vault/src/engine.rs ui/app.slint
 msgid "Opening your profile…"
 msgstr "[Ópéñíñg ýóúr prófílé…········]"
 
@@ -3500,6 +3508,10 @@ msgstr "[Táké báçk ····{}]"
 #: ui/app.slint
 msgid "Talk privately."
 msgstr "[Tálk prívátélý.······]"
+
+#: ui/app.slint
+msgid "Tap again to erase everything on this device"
+msgstr "[Táp ágáíñ tó érásé évérýthíñg óñ thís dévíçé·················]"
 
 #: ui/app.slint
 msgid "Telling your contacts and groups about your new words. This finishes on its own."
