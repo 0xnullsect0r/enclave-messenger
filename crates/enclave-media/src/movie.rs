@@ -16,7 +16,9 @@
 //! The receiver plays it in mediad ([`VideoPlayer`], feature `av1`): a
 //! second at a time, frames shrunk for the screen and the sound decoded.
 
-use crate::video::{RECORD, i420_to_rgba, to_i420};
+#[cfg(feature = "av1")]
+use crate::video::i420_to_rgba;
+use crate::video::{RECORD, to_i420};
 use crate::{MediaError, Result, Rgba, resize};
 
 /// Frames per second of a video.
