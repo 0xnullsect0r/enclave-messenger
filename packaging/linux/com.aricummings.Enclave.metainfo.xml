@@ -83,6 +83,11 @@
     <color type="primary" scheme_preference="dark">#111412</color>
   </branding>
   <releases>
+    <release version="0.2.5" date="2026-12-09">
+      <description>
+        <p>Taps answer at once while Enclave is connecting, Tor bridges are offered when a network blocks Tor, and changing bridges reconnects your account without a restart. Capital letters type correctly from keyboards on Android.</p>
+      </description>
+    </release>
     <release version="0.2.4" date="2026-11-24">
       <description>
         <p>Servers store update bundles reliably, and the federation registrar keeps listed call relays between their short-lived descriptors.</p>
