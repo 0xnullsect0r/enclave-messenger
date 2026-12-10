@@ -635,6 +635,31 @@ const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 /// didn't open.
 const OPEN_TRIES: u32 = 20;
 
+/// The days (since the epoch) the server list and the release updates were
+/// last fetched, kept across starts: "LIST_DAY UPDATE_DAY". Not secret
+/// (that Enclave ran today is no more than the profile's own files say).
+const DAILY_FILE: &str = "daily.txt";
+
+/// [`DAILY_FILE`]'s two days, or (0, 0): fetched at the next round.
+fn read_daily(profile: &std::path::Path) -> (u64, u64) {
+    let text = std::fs::read_to_string(profile.join(DAILY_FILE)).unwrap_or_default();
+    let mut days = text.split_whitespace().map(|d| d.parse().unwrap_or(0));
+    (days.next().unwrap_or(0), days.next().unwrap_or(0))
+}
+
+/// When the engine started, for the log's startup timings.
+static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+/// Whether "Tor up" was logged yet (once per run).
+static TOR_UP_LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the first sync round's end was logged yet (once per run).
+static FIRST_SYNC_LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Milliseconds since the engine started.
+fn since_start() -> u128 {
+    STARTED.get().map_or(0, |t| t.elapsed().as_millis())
+}
+
 /// What the window says while another copy of Enclave has the profile open.
 const IN_USE: &str = "Another copy of Enclave has your profile open. Waiting for it to close…";
 const OPEN_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
@@ -1311,6 +1336,7 @@ pub async fn run_with(
     rx: mpsc::UnboundedReceiver<Cmd>,
     out: mpsc::UnboundedSender<Out>,
 ) {
+    let _ = STARTED.set(std::time::Instant::now());
     let commands = Commands::new(rx);
     let mut shaper: Option<Arc<ShapedTransport>> = None;
     let web = helpers.web.clone();
@@ -1539,6 +1565,10 @@ pub async fn run_with(
                     e.configure(&mut c);
                     e.server = c.home_server();
                     e.client = Some(c);
+                    eprintln!(
+                        "enclave-vault: profile open {} ms after start",
+                        since_start()
+                    );
                 }
                 // Protected by a passphrase: ask for it.
                 Err(CoreError::Store(enclave_store::StoreError::Crypto)) => {
@@ -1591,6 +1621,10 @@ pub async fn run_with(
         }
         e.apply_privacy();
         e.push();
+        eprintln!(
+            "enclave-vault: account shown {} ms after start",
+            since_start()
+        );
     }
     // What the window shows before anything happens (that this device can
     // be linked, the server picked from the list): a profile or not. Only
@@ -1605,6 +1639,11 @@ pub async fn run_with(
             .to_string();
         e.bridges_at_start = b.clone();
         e.bridges = b;
+        // The once-a-day work done earlier today stays done: every start
+        // used to fetch the server list, the home descriptor and the
+        // release updates again, three shaped slots (about 9 s) before
+        // the next round could read messages.
+        (e.list_day, e.update_day) = read_daily(profile);
     }
     // Nothing is asked of netd here: with a mixnet client it answers
     // nothing until Tor is up, and until it answered the window's first
@@ -1740,6 +1779,9 @@ pub async fn run_with(
                     let _rounding = Arc::clone(&e.line).rounding();
                     e.sync().await;
                     slow.part("sync");
+                    if !FIRST_SYNC_LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                        eprintln!("enclave-vault: first sync done {} ms after start", since_start());
+                    }
                     e.lan_upkeep();
                     e.push();
                     e.load_media().await;
@@ -5008,6 +5050,11 @@ impl Engine {
                 Err(_) => 3,
             };
             self.tor_blocked = self.tor_state == 2;
+            if self.tor_state == 1
+                && !TOR_UP_LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed)
+            {
+                eprintln!("enclave-vault: Tor up {} ms after start", since_start());
+            }
             if self.netd_silent {
                 return;
             }
@@ -5398,6 +5445,7 @@ impl Engine {
         // beginning again at each ([`DAILY_AGAIN`]).
         let day = self.transport.now() / 86_400;
         let again = self.daily_again <= round;
+        let daily_before = (self.list_day, self.update_day);
         if again
             && self.foundation.is_some()
             && day != self.list_day
@@ -5440,6 +5488,9 @@ impl Engine {
                     let _ = self.out.send(Out::UpdateBundle(b.encode()));
                 }
             }
+        }
+        if (self.list_day, self.update_day) != daily_before {
+            self.save_daily();
         }
         for (from, message) in call_messages {
             self.on_call_message(from, &message).await;
@@ -5921,6 +5972,16 @@ impl Engine {
     }
 
     /// The slow thing is over: the bar goes.
+    /// Keep the days the once-a-day work was last done ([`DAILY_FILE`]).
+    fn save_daily(&self) {
+        if let Mode::Server { profile, .. } = &self.mode {
+            let _ = std::fs::write(
+                profile.join(DAILY_FILE),
+                format!("{} {}\n", self.list_day, self.update_day),
+            );
+        }
+    }
+
     fn done_doing(&self) {
         if let Ok(mut d) = self.doing.lock() {
             d.clear();
@@ -5948,7 +6009,11 @@ impl Engine {
             // Every keystore secret left (all of them, if the profile was
             // closed by its passphrase) overwritten, then the files.
             let _ = crate::lock::erase_profile(profile);
+            // A new account here does its once-a-day work at once.
+            let _ = std::fs::remove_file(profile.join(DAILY_FILE));
         }
+        self.list_day = 0;
+        self.update_day = 0;
         self.selected = None;
         self.selected_group = None;
         self.removed = false;
@@ -6961,5 +7026,20 @@ mod tests {
         );
         assert_eq!(shaping_profile(false, false), Profile::Background);
         assert_eq!(shaping_profile(true, false), Profile::Maximum);
+    }
+
+    /// The once-a-day days survive a restart; a missing or damaged file
+    /// means "do it at the next round".
+    #[test]
+    fn daily_days_are_read_back() {
+        let dir = std::env::temp_dir().join(format!("enclave-daily-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(read_daily(&dir), (0, 0));
+        std::fs::write(dir.join(DAILY_FILE), "20797 20796\n").unwrap();
+        assert_eq!(read_daily(&dir), (20797, 20796));
+        std::fs::write(dir.join(DAILY_FILE), "garbage").unwrap();
+        assert_eq!(read_daily(&dir), (0, 0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
