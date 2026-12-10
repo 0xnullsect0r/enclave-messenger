@@ -26,6 +26,14 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   in lyrebird** like Snowflake/WebTunnel (`managed::PROTOCOLS`); the Rust crate is only the
   fallback when lyrebird can't start. Verified on AriPC: `--builtin-bridges` → IsTor on attempt 1.
 - The Live networks C-tor step's failures were `apt-get` exits (100), not Tor.
+- **Lost releases:** v0.1.6–v0.1.8 were cut from branch `claude/kind-goodall-44koll`, which `main`
+  never merged (main went 0.1.5 → 0.1.9 on its own line). Of its 13 commits: the server's
+  "tomorrow's published key" fix and the Android per-processor APK check are picked onto branch
+  `port/0.1.6-0.1.8`; the light theme is **not** ported (Ari made the app dark-only on purpose,
+  c6181ce); obfs4-through-lyrebird is superseded by today's change. Still to port by hand (main's
+  engine setup was refactored): 3bf1a66 (a profile in use is waited for, never setup over an
+  account; the Enclave PIN), 7cac82b and 93a94e0 (progress bars and per-command labels, queued
+  taps, leftovers no longer lock the profile on Linux).
 
 ## What the last sessions were doing
 ### 2026-12-04 (ZCode, "Enclave"): Android, slow taps and blocked networks

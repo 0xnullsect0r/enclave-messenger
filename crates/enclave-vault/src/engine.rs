@@ -33,6 +33,9 @@ const SCREEN_SECURITY: &str = "screen-security";
 
 /// Foreground tick (docs/09-transport.md §9.4).
 const TICK: Duration = Duration::from_secs(3);
+/// What a round that didn't get through says, until one does.
+const OFFLINE: &str = "Offline. Messages will send when you're back.";
+
 /// The primary's answer when the new device pressed Cancel first.
 const CANCELLED_THERE: &str =
     "The new device stopped linking, so nothing was added. Start again on both devices.";
@@ -4545,7 +4548,13 @@ impl Engine {
     /// process of its own can't start programs once confined: the window
     /// then says to restart Enclave ([`Snapshot::bridges_restart`]).
     async fn network_again(&mut self) {
-        if self.bridges == self.bridges_at_start || !self.restart_network() {
+        if self.bridges == self.bridges_at_start || crate::standalone() {
+            return;
+        }
+        // The choice shows at once: starting the network again waits for
+        // the old Tor to stop (seconds on a phone).
+        self.push();
+        if !self.restart_network() {
             return;
         }
         self.bridges_at_start = self.bridges.clone();
@@ -5054,7 +5063,11 @@ impl Engine {
             };
             match result {
                 Ok(events) => {
-                    if !events.is_empty() {
+                    // A round that got through ends "Offline" even when it
+                    // brought nothing: an idle account that came back (a
+                    // bridge set, the network back) otherwise said Offline
+                    // until its next message.
+                    if !events.is_empty() || self.status == OFFLINE {
                         self.status.clear();
                     }
                     call_messages.extend(events.iter().filter_map(|e| match e {
@@ -5218,7 +5231,7 @@ impl Engine {
                 // Set aside for what the window asked for: nothing is the
                 // matter, and the round goes on at the next tick.
                 Err(e) if set_aside(Some(&e)) => {}
-                Err(_) => self.status = "Offline. Messages will send when you're back.".into(),
+                Err(_) => self.status = OFFLINE.into(),
             }
             match result_kind {
                 Some(true) => {
