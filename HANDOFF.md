@@ -1,4 +1,4 @@
-# Handoff: where Enclave stands (2026-12-10)
+# Handoff: where Enclave stands (2026-12-10, evening)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode sessions
 ("Enclave", last run 2026-12-04, and the 2026-11-24 sessions), ZCode's project notes
@@ -15,6 +15,28 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   `ghcr.io/0xnullsect0r/enclave-server:latest` with an auto-updater container (it follows each
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
+
+## 2026-12-10 (Claude Code, evening): site, closed test, push-onion, home Tor notices
+- **Website** `site/` (fe4d971): landing, `/app`, `/download` (GitHub's latest release by
+  platform), `/privacy` (= PRIVACY.md, a test keeps them in step), `/delete-account`; CI job
+  `site`. **Ari's plan supersedes its shape** (aricummings.com `docs/unification.md`): it is
+  ported by another builder into aricummings.com `apps/projects-web` as the `enclave` tenant
+  (enclave.aricummings.com, shared design, accent #1AA3AE, signup form at `/test`). This repo
+  owns the copy and page set; don't style, deploy or Dockerize `site/`; send copy changes via
+  Jarvis, later edit `apps/projects-web/src/tenants/enclave/`; **remove `site/` once the port
+  ships** (and the `site` CI job).
+- **Closed test** `docs/closed-test.md`: closed track `alpha`, testers from the shared tester
+  system (pasted into Play's email list), optional Google Group fallback. Not done (Ari's
+  accounts): create the closed track in Play Console, promote 0.2.5, then
+  `gh variable set PLAY_TRACK --body internal,alpha` (`ci/release/play.sh` now takes a list).
+- **push-onion fixed** on Ari's stack: stale arti state in `push-onion-data` (one period's keys,
+  no descriptor signing key); a fresh state published in 40 s. Kept only `ks_hs_id` (same
+  address 7wap3…), reachable in 20 s, healthy. Backups `/root/enclave-backups/push-onion-*`.
+  enclave-onion now logs each state change with arti's reason (6b21f7a).
+- **Home Tor notices** (61e145c): Tor down with a bridge set → "Tor couldn't connect through
+  your bridge" + the other built-in kind in one tap; failed with none → "Tor didn't start" +
+  Use a bridge. This closes open item 3 in the UI. Also ported 7cac82b (meeting-code spinner,
+  linking spinner); 93a94e0 (per-command labels, queued taps) is still to port.
 
 ## 2026-12-10 (Claude Code): CI, obfs4, v0.2.5
 - CI on `main` (9782455): every job green; the Android dry run failed once on Maven Central 429
@@ -104,8 +126,7 @@ Driving two Android emulators to find why the app "never connects" and why taps 
    APK (it wasn't on the laptop's USB), and **push-onion**: since the restart its onion service
    never publishes ("Onion Service not found" from outside; healthcheck "isn't reachable yet"),
    while the main onion does. The v0.2.4 image fails the same way (A/B on 2026-12-10), so it
-   isn't 0.2.5; look at its arti state (`push-onion-data`, `state/hss`) or the HSDirs. Phones'
-   push wakes go through it.
+   isn't 0.2.5. **Fixed in the evening** (stale arti state, see above).
 2. PR #40 `port/0.1.6-0.1.8`: what v0.1.6–0.1.8 shipped but main never got. Still to port:
    7cac82b and 93a94e0 (progress bars, per-command labels, queued taps; overlaps `Line::door`).
    Decide with Ari whether the key-file passphrase becomes an "Enclave PIN" (0.1.7 did that).
