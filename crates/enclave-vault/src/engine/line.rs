@@ -71,6 +71,21 @@ impl Commands {
         }
         seen.iter().any(|c| !c.quiet())
     }
+
+    /// What waits its turn, in words ([`crate::labels`]), in order: for
+    /// the window's "Next: …" under the bar ([`enclave_ipc::Out::Queued`]).
+    pub(super) fn waiting_labels(&self) -> Vec<String> {
+        let mut g = self.with();
+        let (rx, seen) = &mut *g;
+        while let Ok(cmd) = rx.try_recv() {
+            seen.push_back(cmd);
+        }
+        seen.iter()
+            .filter_map(crate::labels::label)
+            .take(enclave_ipc::MAX_QUEUED)
+            .map(str::to_string)
+            .collect()
+    }
 }
 
 /// netd's transport, for whatever holds the line.

@@ -1592,6 +1592,8 @@ pub async fn run_with(
     // took). The first tick asks, and starts the mixnet client.
     let mut tick = tokio::time::interval(TICK);
     let mut ticks: u64 = 0;
+    // Whether the window lists commands waiting their turn (Out::Queued).
+    let mut listed = false;
     loop {
         tokio::select! {
             // What the window asked for goes first when both are ready.
@@ -1610,7 +1612,60 @@ pub async fn run_with(
                 // only, never what it carries).
                 let began = std::time::Instant::now();
                 let kind = cmd.kind();
-                e.handle(cmd).await;
+                let label = crate::labels::label(&cmd);
+                // Its turn came: the "Next" list under the bar loses it.
+                if listed {
+                    let what = commands.waiting_labels();
+                    listed = !what.is_empty();
+                    let _ = e.out.send(Out::Queued(what));
+                }
+                let (out, doing) = (e.out.clone(), Arc::clone(&e.doing));
+                let mut shown = false;
+                {
+                    // Taking longer than a moment, the bar says what it is
+                    // doing (unless the command put up its own), and what
+                    // is tapped meanwhile is listed under it, so one slow
+                    // command never leaves another tap looking ignored.
+                    let work = e.handle(cmd);
+                    tokio::pin!(work);
+                    let mut every = tokio::time::interval_at(
+                        tokio::time::Instant::now() + crate::labels::SHOW_AFTER,
+                        crate::labels::RELIST,
+                    );
+                    loop {
+                        tokio::select! {
+                            biased;
+                            () = &mut work => break,
+                            _ = every.tick() => {
+                                if !shown {
+                                    shown = true;
+                                    let busy = doing.lock().map(|d| !d.is_empty()).unwrap_or(true);
+                                    if let (Some(l), false) = (label, busy) {
+                                        if let Ok(mut d) = doing.lock() {
+                                            *d = l.to_string();
+                                        }
+                                        let _ = out.send(Out::Activity(enclave_ipc::Activity {
+                                            doing: l.to_string(),
+                                            ..Default::default()
+                                        }));
+                                    }
+                                }
+                                let what = commands.waiting_labels();
+                                if listed || !what.is_empty() {
+                                    listed = !what.is_empty();
+                                    let _ = out.send(Out::Queued(what));
+                                }
+                            }
+                        }
+                    }
+                }
+                // Done: the bar it put up goes (not one the command left).
+                if shown
+                    && let Some(l) = label
+                    && e.doing.lock().map(|d| *d == l).unwrap_or(false)
+                {
+                    e.done_doing();
+                }
                 let took = began.elapsed();
                 if took > SLOW {
                     eprintln!("enclave-vault: {kind} took {} ms", took.as_millis());
