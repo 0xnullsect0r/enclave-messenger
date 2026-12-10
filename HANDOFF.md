@@ -98,8 +98,14 @@ Driving two Android emulators to find why the app "never connects" and why taps 
   "Testers" has Andrew invited.
 
 ## Open work (in rough priority)
-1. Finish v0.2.5 if the session stopped mid-way: Release workflow green, stack deployed (backup
-   in `/root/enclave-backups/`, updater started again), Ari's Pixel updated from the signed APK.
+1. v0.2.5 is released (34 assets, 2026-12-10 17:50 UTC) and deployed to Ari's stack (backup:
+   `/root/enclave-backups/pre-0.2.5-20261210T175437Z`, rollback digests in
+   `ROLLBACK-pre-0.2.5.txt`; updater running again). Left: update Ari's Pixel from the signed
+   APK (it wasn't on the laptop's USB), and **push-onion**: since the restart its onion service
+   never publishes ("Onion Service not found" from outside; healthcheck "isn't reachable yet"),
+   while the main onion does. The v0.2.4 image fails the same way (A/B on 2026-12-10), so it
+   isn't 0.2.5; look at its arti state (`push-onion-data`, `state/hss`) or the HSDirs. Phones'
+   push wakes go through it.
 2. PR #40 `port/0.1.6-0.1.8`: what v0.1.6–0.1.8 shipped but main never got. Still to port:
    7cac82b and 93a94e0 (progress bars, per-command labels, queued taps; overlaps `Line::door`).
    Decide with Ari whether the key-file passphrase becomes an "Enclave PIN" (0.1.7 did that).
