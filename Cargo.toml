@@ -1,5 +1,5 @@
 [workspace]
-exclude = ["fuzz"]
+exclude = ["fuzz", "third_party/obfs4"]
 resolver = "3"
 members = [
     "crates/enclave-crypto",
@@ -187,7 +187,6 @@ overflow-checks = false
 [patch.crates-io]
 tor-dirmgr = { path = "third_party/tor-dirmgr" }
 ptrs = { path = "third_party/ptrs" }
-obfs4 = { path = "third_party/obfs4" }
 classic-mceliece-rust = { path = "third_party/classic-mceliece-rust" }
 i-slint-backend-android-activity = { path = "third_party/i-slint-backend-android-activity" }
 accesskit_android = { path = "third_party/accesskit_android" }

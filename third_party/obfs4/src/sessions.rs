@@ -461,7 +461,12 @@ impl ServerSession<Initialized> {
         let session_state: ServerSession<Established> = session.transition(Established {});
 
         codec.handshake_complete();
-        let o4 = O4Stream::new(stream, codec, Session::Server(session_state), BytesMut::new());
+        let o4 = O4Stream::new(
+            stream,
+            codec,
+            Session::Server(session_state),
+            BytesMut::new(),
+        );
 
         Ok(Obfs4Stream::from_o4(o4))
     }

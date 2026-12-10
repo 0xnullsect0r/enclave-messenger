@@ -9,11 +9,15 @@
 # will likely look very different (and much more reasonable).
 # See Cargo.toml.orig for the original contents.
 
+# ENCLAVE PATCH: renamed (package enclave-obfs4, library enclave_obfs4) so a
+# build cache holding the crates.io obfs4 0.1.0-alpha.1 can't mix the two
+# (E0460); enclave-tord still calls it `obfs4`. See third_party/PATCHES.md.
 [package]
 edition = "2021"
 rust-version = "1.75"
-name = "obfs4"
+name = "enclave-obfs4"
 version = "0.1.0-alpha.1"
+publish = false
 authors = ["Jack Wampler <jack.wampler@colorado.edu>"]
 build = false
 autobins = false
@@ -37,7 +41,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/jmwample/ptrs"
 
 [lib]
-name = "obfs4"
+name = "enclave_obfs4"
 crate-type = [
     "cdylib",
     "rlib",

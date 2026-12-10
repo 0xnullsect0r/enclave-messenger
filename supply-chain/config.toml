@@ -28,9 +28,6 @@ audit-as-crates-io = true
 [policy.i-slint-backend-android-activity]
 audit-as-crates-io = true
 
-[policy.obfs4]
-audit-as-crates-io = true
-
 [policy.ptrs]
 audit-as-crates-io = true
 
@@ -2080,10 +2077,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.num_enum_derive]]
 version = "0.7.6"
-criteria = "safe-to-deploy"
-
-[[exemptions.obfs4]]
-version = "0.1.0-alpha.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.objc]]

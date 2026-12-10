@@ -51,7 +51,9 @@ futures = { version = "0.3", optional = true }
 # arti's TLS takes the process-wide provider, installed at start.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"], optional = true }
 # obfs4 bridges in this process (censorship mode).
-obfs4 = { version = "=0.1.0-alpha.1", optional = true }
+# The obfs4 crate (0.1.0-alpha.1) with its handshake fixed, vendored and
+# renamed (third_party/PATCHES.md).
+obfs4 = { package = "enclave-obfs4", path = "../../third_party/obfs4", optional = true }
 base64 = { version = "0.22", optional = true }
 # HTTPS through Tor for the carrier's fetches.
 enclave-tls = { path = "../enclave-tls", optional = true }
