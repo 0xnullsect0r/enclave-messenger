@@ -1,4 +1,4 @@
-# Handoff: where Enclave stands (2026-12-09)
+# Handoff: where Enclave stands (2026-12-10)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode sessions
 ("Enclave", last run 2026-12-04, and the 2026-11-24 sessions), ZCode's project notes
@@ -34,6 +34,37 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   engine setup was refactored): 3bf1a66 (a profile in use is waited for, never setup over an
   account; the Enclave PIN), 7cac82b and 93a94e0 (progress bars and per-command labels, queued
   taps, leftovers no longer lock the profile on Linux).
+
+### Emulator findings (2026-12-10) and what was fixed
+- Taps were slow because the tick's `sync` holds the engine 9 s per round under Standard
+  privacy (shaped stream, one request every few seconds) and 50–70 s at times; its one-way sends
+  weren't let go for a command. Now every request on its way is let go during the round
+  (`Line::door`); re-sent with the same replay id. Verified: a bridge tap is handled ~0.1 s after
+  it lands, mid-sync.
+- Changing bridges while Tor was still bootstrapping left "Another copy of Enclave is using Tor"
+  for up to 5 min: netd waited for Tor before reading its input, so it never saw the vault stop
+  it. netd now watches its input while it waits (`enclave_platform::process::hung_up`).
+- "Offline" stayed on an idle account after it reconnected (cleared only by events); fixed.
+- The vault logs slow commands (`Cmd::kind`), slow ticks with a per-part breakdown, and how long
+  a network restart took: `adb logcat | grep enclave-vault:`.
+- Open: when Tor fails *with* bridges set (Snowflake timing out), the state is "Tor didn't start"
+  (5), not "blocked" (2), so the home screen's "Use a bridge" notice doesn't show (Settings does).
+
+### Rig notes (laptop `nullsector`, 100.90.62.61)
+- AriPC's key is in aric@laptop's authorized_keys (comment "AriPC (enclave emulator tests…)"):
+  `ssh aric@100.90.62.61`. The laptop's login shell is zsh: put scripts in files, run with bash.
+- Start emulators with `ANDROID_SDK_ROOT=$HOME/Android/Sdk` set (else it picks /opt and dies):
+  `emulator -avd enclave-a -port 5556 -no-window -no-audio -no-boot-anim -no-snapshot-save`.
+- Repo copy for builds is on the laptop's Drive 2 (`udisksctl mount -b /dev/nvme0n1p1`); pull
+  there, then `~/enclave-emu-test/build-x86.sh` (~2–10 min incremental).
+- Helper scripts in `~/enclave-emu-test`: `find.sh DEV REGEX STEPS up|down` (scroll the sheet to
+  a node), `torwait.sh`, `midboot3.sh` (bridge switch mid-bootstrap, with the vault's log).
+- Gotchas: the accessibility tree lists only what is on screen; a button at the sheet's bottom
+  edge taps the backdrop and closes the sheet (scroll it to mid-sheet first); the window shows a
+  bridge's check mark before the vault handles it, so time taps from the log, not the check.
+- The laptop's network changes (phone tether, then a slow guest Wi-Fi where Tor takes ~4.5 min).
+- Ari's Pixel 11 Pro XL (0.2.4, real account) was on the laptop's USB once; only install
+  release-signed builds on it (a dev signature means uninstalling, which wipes it).
 
 ## What the last sessions were doing
 ### 2026-12-04 (ZCode, "Enclave"): Android, slow taps and blocked networks

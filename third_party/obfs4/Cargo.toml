@@ -42,10 +42,9 @@ repository = "https://github.com/jmwample/ptrs"
 
 [lib]
 name = "enclave_obfs4"
-crate-type = [
-    "cdylib",
-    "rlib",
-]
+# ENCLAVE PATCH: an rlib only (upstream adds a cdylib, whose unhashed file
+# names collided between builds sharing a target directory: E0460), as ptrs.
+crate-type = ["rlib"]
 path = "src/lib.rs"
 
 [dependencies.anyhow]
