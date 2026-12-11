@@ -63,6 +63,24 @@ const LINK_PATIENCE: Duration = Duration::from_secs(180);
 const LINK_GUARD: Duration = Duration::from_secs(900);
 /// How long the page waits for a link before saying it is under way.
 const PAGE_WAIT: Duration = Duration::from_secs(90);
+/// Syncs failing in a row before the program exits for its restart
+/// (compose `restart: unless-stopped`) with Tor started afresh.
+const FAILS_BEFORE_RESTART: u32 = 10;
+/// No round or link finishing for this long: something hangs; exit for the
+/// restart.
+const WATCHDOG: Duration = Duration::from_secs(1200);
+/// Exit status asking for a restart.
+const RESTART: i32 = 75;
+
+/// When the main loop last got something done (seconds since start).
+static PROGRESS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn progressed(since: std::time::Instant) {
+    PROGRESS.store(
+        since.elapsed().as_secs(),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
 /// The account's name, as the reviewer's app shows it.
 const ACCOUNT_NAME: &str = "App Review";
 const SAM_NAME: &str = "Sam";
@@ -237,11 +255,31 @@ async fn run(args: &[String]) -> R<()> {
         }
     });
 
+    // A hang anywhere (Tor wedged inside a request) ends the process, and
+    // the restart starts Tor afresh.
+    let began = std::time::Instant::now();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(30));
+            let last = PROGRESS.load(std::sync::atomic::Ordering::Relaxed);
+            if began.elapsed().as_secs().saturating_sub(last) > WATCHDOG.as_secs() {
+                eprintln!("enclave-review: nothing finished for {WATCHDOG:?}; restarting");
+                std::process::exit(RESTART);
+            }
+        }
+    });
     let mut tick = tokio::time::interval(TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
-            _ = tick.tick() => bot.tick().await,
+            _ = tick.tick() => {
+                bot.tick().await;
+                progressed(began);
+                if bot.failing >= FAILS_BEFORE_RESTART {
+                    eprintln!("enclave-review: the server unreachable {FAILS_BEFORE_RESTART} rounds in a row; restarting with a fresh Tor");
+                    std::process::exit(RESTART);
+                }
+            }
             job = queue.recv() => {
                 let Some(job) = job else { return Ok(()) };
                 let result = tokio::time::timeout(LINK_GUARD, bot.link(&job.code))
@@ -252,6 +290,7 @@ async fn run(args: &[String]) -> R<()> {
                     Err(err) => eprintln!("enclave-review: a link failed: {err}"),
                 }
                 let _ = job.done.send(result);
+                progressed(began);
             }
             _ = tokio::signal::ctrl_c() => return Ok(()),
         }
@@ -281,6 +320,8 @@ struct Bot {
     replies: usize,
     /// Per person: the hour and how many answers in it.
     answered: HashMap<[u8; 64], (u64, u32)>,
+    /// Rounds in a row whose syncs both failed.
+    failing: u32,
 }
 
 impl Bot {
@@ -360,13 +401,16 @@ impl Bot {
             sam,
             replies: 1,
             answered: HashMap::new(),
+            failing: 0,
         }
     }
 
     /// One round: both sync, Sam answers, old devices go.
     async fn tick(&mut self) {
+        let mut failed = 0;
         if let Err(err) = self.account.sync().await {
             eprintln!("enclave-review: account sync: {err}");
+            failed += 1;
         }
         match self.sam.sync().await {
             Ok(events) => {
@@ -374,8 +418,12 @@ impl Bot {
                     self.sam_answers(ev).await;
                 }
             }
-            Err(err) => eprintln!("enclave-review: Sam's sync: {err}"),
+            Err(err) => {
+                eprintln!("enclave-review: Sam's sync: {err}");
+                failed += 1;
+            }
         }
+        self.failing = if failed == 2 { self.failing + 1 } else { 0 };
         let now = unix_now();
         for id in expired(&self.account.devices(), now) {
             match self.account.remove_device(&id).await {
@@ -654,6 +702,9 @@ mod net {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
+        // Tor's state from an earlier run can leave it "up" with circuits
+        // that never open (seen after a restart): it starts afresh.
+        let _ = std::fs::remove_dir_all(state.join("tor"));
         let running = enclave_tord::launch::start(
             Path::new(&bin),
             &state.join("tor"),
