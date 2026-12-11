@@ -298,3 +298,45 @@ async fn long_text_in_parts() {
         "the self-copy too"
     );
 }
+
+/// A link confirmed on the primary whose new device went away before it
+/// finished leaves a device listed with no keys on the server. The next
+/// device still links, and someone new can still add the account (found on
+/// the App Review account: each failed link made the next one fail).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_that_stopped_half_way_breaks_nothing_later() {
+    let net = network();
+    let (mut ada, _) = Client::create(memory(), Arc::new(net.clone()), S1, "Ada")
+        .await
+        .unwrap();
+    let (mut ben, _) = Client::create(memory(), Arc::new(net.clone()), S2, "Ben")
+        .await
+        .unwrap();
+    connect(&mut ada, &mut ben).await;
+    // Confirmed on Ada's primary; the new device never finishes.
+    let gone = LinkingDevice::start(memory(), Arc::new(net.clone()), S1)
+        .await
+        .unwrap();
+    let offer = ada.link_prepare(&gone.code()).await.unwrap();
+    let right = offer.right_choice();
+    ada.link_confirm(offer, right).await.unwrap();
+    drop(gone);
+    assert_eq!(ada.devices().len(), 2, "the half-linked device is listed");
+
+    // The next one links, with Ben in it.
+    let mut tab = link(&net, &mut ada).await;
+    assert!(tab.contacts().iter().any(|c| c.name == "Ben"));
+    // Someone new adds Ada and they talk.
+    let (mut cy, _) = Client::create(memory(), Arc::new(net.clone()), S2, "Cy")
+        .await
+        .unwrap();
+    connect(&mut cy, &mut ada).await;
+    cy.send_text(&ada.root(), "hello").await.unwrap();
+    let got = ada.sync().await.unwrap();
+    assert!(
+        got.iter()
+            .any(|e| matches!(e, Event::Message { message, .. } if !message.outgoing)),
+        "Ada hears from Cy: {got:?}"
+    );
+    let _ = tab.sync().await.unwrap();
+}

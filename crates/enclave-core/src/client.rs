@@ -1334,10 +1334,19 @@ impl Client {
             if Some(dev.id) == skip || self.sessions.contains_key(&(card.root, dev.id)) {
                 continue;
             }
-            let bb = self
+            let bb = match self
                 .rpc
                 .claim_bundle(&server, device_key(&dev.id), now, &mut self.rng)
-                .await?;
+                .await
+            {
+                Ok(bb) => bb,
+                // Listed, but its keys never arrived: a link that stopped
+                // half way (the new device gone before it finished). There
+                // is nobody to start a session with, and failing here
+                // would stop every later link and every new contact.
+                Err(CoreError::Server(enclave_rpc::api::Status::NotFound)) => continue,
+                Err(e) => return Err(e),
+            };
             let bundle = Bundle::decode(&bb)?;
             bundle.verify(&dev.signing, peer_manifest.bundle_epoch, now)?;
             let (session, env) = {

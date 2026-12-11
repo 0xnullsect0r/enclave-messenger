@@ -77,6 +77,7 @@ up() {
   sudo ip -n $NS link set lo up
   sudo ip -n $NS route add default via $HOST_IP
   sudo mkdir -p /etc/netns/$NS
+  # shellcheck disable=SC2086 # one line per resolver
   printf 'nameserver %s\n' $RESOLVERS | sudo tee /etc/netns/$NS/resolv.conf > /dev/null
   # Names through those resolvers only (`ip netns exec` puts these files
   # over /etc's): not the host's systemd-resolved, which isn't behind the
@@ -101,7 +102,7 @@ up() {
     echo "  set tor { type ipv4_addr; flags interval; auto-merge; elements = {"
     printf '%s\n' "$list" | paste -sd, -
     echo "  } }"
-    echo "  set dns { type ipv4_addr; elements = { $(echo $RESOLVERS | tr ' ' ,) } }"
+    echo "  set dns { type ipv4_addr; elements = { $(echo "$RESOLVERS" | tr ' ' ,) } }"
     echo "  chain forward {"
     echo "    type filter hook forward priority -10; policy accept;"
     echo "    iifname \"$HOST_IF\" jump school"
@@ -140,7 +141,7 @@ run() { sudo ip netns exec $NS sudo -u "$ME" -- env "PATH=$PATH" "HOME=$HOME" "$
 # page through Tor or "-").
 tord() {
   local name=$1; shift
-  local d secret t0 port state boot first=- i
+  local d secret t0 port state boot first=-
   d=$(mktemp -d); secret=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
   mkfifo "$d/in"
   (echo "$secret"; sleep 900) > "$d/in" &
@@ -153,7 +154,7 @@ tord() {
   state=$(grep -o 'ready\|blocked' "$d/out" | head -1 || true)
   port=$(awk '/ready/{print $2}' "$d/out")
   if [ -n "$port" ]; then
-    for i in 1 2 3 4 5; do
+    for _ in 1 2 3 4 5; do
       if run curl -sS --max-time 90 --socks5-hostname "enclave:$secret@127.0.0.1:$port" \
           https://check.torproject.org/api/ip > "$d/json" 2>> "$d/curl" && grep -q '"IsTor":true' "$d/json"; then
         first=$(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{print b-a}'); break

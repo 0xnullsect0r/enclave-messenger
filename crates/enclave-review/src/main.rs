@@ -576,7 +576,8 @@ mod page {
         let mut code = String::new();
         for (k, v) in form_urlencoded::parse(&body) {
             match &*k {
-                "password" => password = v.into_owned(),
+                // Pasted from review notes: spaces and a line end around it are not part of it.
+                "password" => password = v.trim().to_string(),
                 "code" => code = v.into_owned(),
                 _ => {}
             }
