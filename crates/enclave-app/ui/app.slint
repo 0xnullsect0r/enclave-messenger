@@ -1216,12 +1216,14 @@ component BridgesEditor inherits VerticalLayout {
 
     Secondary {
         text: root.bridges == ""
-            ? @tr("Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges or Snowflake, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org.")
+            ? @tr("Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges, Snowflake or meek, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org.")
             : root.bridges == "builtin"
                 ? @tr("Using Tor's built-in bridges.")
                 : root.bridges == "snowflake"
                     ? @tr("Using Snowflake: Tor traffic passes through volunteers' browsers, and looks like a video call.")
-                    : @tr("Using your own bridges.");
+                    : root.bridges == "meek"
+                        ? @tr("Using meek: Tor traffic looks like visits to an ordinary website. Slower, but it gets through networks that let only the web out.")
+                        : @tr("Using your own bridges.");
     }
     // Tor's own, each in one tap; which is set shows on its button.
     HorizontalLayout {
@@ -1238,6 +1240,12 @@ component BridgesEditor inherits VerticalLayout {
             outlined: true;
             enabled: root.bridges != "snowflake";
             clicked => { root.set-bridges("snowflake"); }
+        }
+        QuietButton {
+            text: root.bridges == "meek" ? @tr("meek ✓") : @tr("meek");
+            outlined: true;
+            enabled: root.bridges != "meek";
+            clicked => { root.set-bridges("meek"); }
         }
         if root.bridges != "": QuietButton { text: @tr("Turn off"); clicked => { root.set-bridges(""); } }
     }
@@ -2532,15 +2540,17 @@ export component AppWindow inherits Window {
                         text: root.bridges == "builtin"
                             ? @tr("The built-in bridges didn't get through from this network. Snowflake often does, though it can take a few minutes.")
                             : root.bridges == "snowflake"
-                                ? @tr("Snowflake didn't get through from this network. The built-in bridges may.")
-                                : @tr("Your bridge didn't answer. It may be offline, or blocked here too.");
+                                ? @tr("Snowflake didn't get through from this network. meek, which looks like visiting a website, usually does.")
+                                : root.bridges == "meek"
+                                    ? @tr("meek didn't get through from this network. The built-in bridges may.")
+                                    : @tr("Your bridge didn't answer. It may be offline, or blocked here too.");
                         kind: 2;
                         HorizontalLayout {
                             alignment: start;
                             spacing: Tokens.space-s;
                             PrimaryButton {
-                                text: root.bridges == "builtin" ? @tr("Try Snowflake") : @tr("Try the built-in bridges");
-                                clicked => { root.set-bridges(root.bridges == "builtin" ? "snowflake" : "builtin"); }
+                                text: root.bridges == "builtin" ? @tr("Try Snowflake") : root.bridges == "snowflake" ? @tr("Try meek") : @tr("Try the built-in bridges");
+                                clicked => { root.set-bridges(root.bridges == "builtin" ? "snowflake" : root.bridges == "snowflake" ? "meek" : "builtin"); }
                             }
                             QuietButton { text: @tr("Bridge settings"); clicked => { root.sheet = Sheet.bridges; } }
                         }

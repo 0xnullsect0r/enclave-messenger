@@ -28,7 +28,7 @@ launch = ["tokio/process"]
 # arti's own log on stderr, filtered by ENCLAVE_TOR_LOG (an EnvFilter,
 # e.g. `tor_guardmgr=debug,tor_dirmgr=debug`): CI's live checks only,
 # never a release build (it names relays and bridges).
-arti-log = ["dep:tracing-subscriber"]
+arti-log = ["dep:tracing-subscriber", "dep:safelog"]
 onion-service = ["tor", "arti-client/onion-service-service", "dep:tor-hsservice", "dep:tor-cell", "dep:tor-proto", "dep:safelog", "dep:futures"]
 
 [[bin]]

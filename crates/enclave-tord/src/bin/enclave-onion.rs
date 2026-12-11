@@ -217,7 +217,7 @@ async fn forward(args: &[String]) -> Result<(), String> {
     };
     let state =
         PathBuf::from(flag(args, "--state").unwrap_or_else(|| "/var/lib/enclave/onion".into()));
-    let dialer = enclave_tord::ArtiDialer::bootstrap(&state, &[], &[])
+    let dialer = enclave_tord::ArtiDialer::bootstrap(&state, &[], &[], false)
         .await
         .map_err(|e| format!("Tor: {e}"))?;
     eprintln!(

@@ -1,7 +1,7 @@
 //! The `enclave-tord` program ([`main_with`]; `src/bin/enclave-tord.rs`
 //! runs it).
 //!
-//! `enclave-tord --state DIR [--port N] [--tor-socks HOST:PORT] [--bridge LINE]… [--builtin-bridges] [--snowflake] [--pt PATH] [--carrier] [--standby] [--direct] [--report]`
+//! `enclave-tord --state DIR [--port N] [--tor-socks HOST:PORT] [--bridge LINE]… [--builtin-bridges] [--snowflake] [--meek] [--pt PATH] [--carrier] [--standby] [--direct] [--report]`
 //!
 //! Reads the SOCKS5 secret from its stdin (one line), confines itself
 //! (IP sockets only; the filesystem limited to `DIR` and what TLS needs),
@@ -91,6 +91,9 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
     if args.iter().any(|a| a == "--snowflake") {
         bridges.extend(crate::managed::builtin_snowflake());
     }
+    if args.iter().any(|a| a == "--meek") {
+        bridges.extend(crate::managed::builtin_meek());
+    }
     let report = args.iter().any(|a| a == "--report");
     let carrier = args.iter().any(|a| a == "--carrier");
     let standby = args.iter().any(|a| a == "--standby");
@@ -176,7 +179,7 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
         let budget = bootstrap_budget(&bridges);
         let boot = tokio::time::timeout(
             budget,
-            dialer(direct, socks, &state, &bridges, &methods),
+            dialer(direct, socks, &state, &bridges, &methods, report),
         );
         let dialer: Arc<dyn crate::Dialer> = tokio::select! {
             r = boot => match r {
@@ -430,6 +433,7 @@ async fn dialer(
     state: &std::path::Path,
     bridges: &[String],
     managed: &[(String, std::net::SocketAddr)],
+    report: bool,
 ) -> std::io::Result<Arc<dyn crate::Dialer>> {
     if direct {
         #[cfg(feature = "dev-direct")]
@@ -446,12 +450,12 @@ async fn dialer(
     }
     #[cfg(feature = "tor")]
     {
-        let d = crate::ArtiDialer::bootstrap(state, bridges, managed).await?;
+        let d = crate::ArtiDialer::bootstrap(state, bridges, managed, report).await?;
         Ok(Arc::new(d))
     }
     #[cfg(not(feature = "tor"))]
     {
-        let _ = (state, bridges, managed);
+        let _ = (state, bridges, managed, report);
         Err(std::io::Error::other("built without Tor"))
     }
 }

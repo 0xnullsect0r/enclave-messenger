@@ -57,6 +57,7 @@ pub fn bridge_args(profile: &std::path::Path) -> Vec<String> {
     match text.trim() {
         "builtin" => return vec!["--builtin-bridges".into()],
         "snowflake" => return vec!["--snowflake".into()],
+        "meek" => return vec!["--meek".into()],
         _ => {}
     }
     text.lines()
@@ -67,12 +68,12 @@ pub fn bridge_args(profile: &std::path::Path) -> Vec<String> {
 }
 
 /// Check what someone typed as bridges: empty (none), `builtin`,
-/// `snowflake`, or obfs4, WebTunnel or Snowflake bridge lines (`Bridge `
+/// `snowflake`, `meek`, or obfs4, WebTunnel or Snowflake bridge lines (`Bridge `
 /// prefixes dropped, as bridges.torproject.org gives them). The text to
 /// keep, or why not.
 pub fn normalize_bridges(text: &str) -> Result<String, String> {
     let t = text.trim();
-    if t.is_empty() || t == "builtin" || t == "snowflake" {
+    if t.is_empty() || t == "builtin" || t == "snowflake" || t == "meek" {
         return Ok(t.into());
     }
     let mut lines = Vec::new();
@@ -611,6 +612,7 @@ mod tests {
         assert!(normalize_bridges("meek_lite 192.0.2.20:80 url=https://x/ front=y").is_err());
         assert!(normalize_bridges("obfs4 192.0.2.1:443").is_err());
         assert_eq!(normalize_bridges(" snowflake ").as_deref(), Ok("snowflake"));
+        assert_eq!(normalize_bridges("meek").as_deref(), Ok("meek"));
         let wt = "webtunnel [2001:db8::1]:443 0123456789ABCDEF0123456789ABCDEF01234567 url=https://example.org/a ver=0.0.1";
         assert_eq!(normalize_bridges(wt).as_deref(), Ok(wt));
         assert!(normalize_bridges("webtunnel [2001:db8::1]:443 0123 ver=0.0.1").is_err());

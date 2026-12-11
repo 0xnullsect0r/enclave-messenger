@@ -1,6 +1,6 @@
 //! The `enclave-netd` program ([`main_with`]; `src/main.rs` runs it).
 //!
-//! `enclave-netd --server HEXID=nym:ADDRESS … --server HEXID=HOST:PORT … [--nymd PATH] [--mixnet] [--nym-env] [--await-tickets] [--tor DIR [--tord PATH] [--tor-socks HOST:PORT] [--tor-direct] [--tor-standby] [--bridge LINE]… [--builtin-bridges] [--snowflake]] [--report]`
+//! `enclave-netd --server HEXID=nym:ADDRESS … --server HEXID=HOST:PORT … [--nymd PATH] [--mixnet] [--nym-env] [--await-tickets] [--tor DIR [--tord PATH] [--tor-socks HOST:PORT] [--tor-direct] [--tor-standby] [--bridge LINE]… [--builtin-bridges] [--snowflake] [--meek]] [--report]`
 //!
 //! Started by the vault, never by hand. Holds no keys: it carries sealed
 //! requests from the vault (stdin) to servers and their sealed replies back
@@ -767,7 +767,7 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
         .filter(|p| p[0] == "--bridge")
         .flat_map(|p| ["--bridge".to_string(), p[1].clone()])
         .collect();
-    for f in ["--builtin-bridges", "--snowflake"] {
+    for f in ["--builtin-bridges", "--snowflake", "--meek"] {
         if args.iter().any(|a| a == f) {
             bridges.push(f.into());
         }

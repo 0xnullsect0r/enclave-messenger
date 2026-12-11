@@ -1,4 +1,4 @@
-// lyrebird's obfs4, Snowflake and WebTunnel clients as a library, for the phone
+// lyrebird's obfs4, Snowflake, WebTunnel and meek clients as a library, for the phone
 // app (docs/09-transport.md §7): a phone starts no programs, so instead of
 // lyrebird speaking the pluggable-transport protocol from its own process,
 // enclave-tord calls enclave_pt_start in-process and gets the loopback port
@@ -25,7 +25,7 @@ import (
 var initOnce sync.Once
 var initErr error
 
-// enclave_pt_start runs transport `name` ("obfs4", "snowflake" or "webtunnel") with
+// enclave_pt_start runs transport `name` ("obfs4", "snowflake", "webtunnel" or "meek_lite") with
 // its state under `stateDir`, and returns its SOCKS5 port on 127.0.0.1, or
 // -1 if it can't.
 //

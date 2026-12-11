@@ -136,6 +136,10 @@ jobs:
           done
           cat "$state.json"
           grep -q '"IsTor":true' "$state.json"
+      - name: Through a network that blocks Tor (relays dropped, web ports only; obfs4, Snowflake, meek)
+        run: |
+          sudo apt-get install -y nftables > /dev/null
+          ci/tor/blocked-net.sh test target/release/enclave-tord target/release/lyrebird school
       - name: The built-in bridges are still the Tor Project's
         continue-on-error: true
         run: ci/tor/builtin-bridges.sh --check

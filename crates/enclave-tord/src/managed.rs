@@ -1,5 +1,5 @@
 //! Bridges' pluggable transports (`docs/09-transport.md` §7, censorship
-//! mode): obfs4, Snowflake and WebTunnel, through lyrebird, the Tor
+//! mode): obfs4, Snowflake, WebTunnel and meek, through lyrebird, the Tor
 //! Project's pluggable-transport program (Go; a declared exception, shipped
 //! next to `enclave-tord` and started only when bridges are set).
 //!
@@ -21,7 +21,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 /// The transports lyrebird runs for us.
-pub const PROTOCOLS: &[&str] = &["obfs4", "snowflake", "webtunnel"];
+pub const PROTOCOLS: &[&str] = &["obfs4", "snowflake", "webtunnel", "meek_lite"];
 
 /// The program's name, next to `enclave-tord`.
 pub const BINARY: &str = "lyrebird";
@@ -30,10 +30,25 @@ pub const BINARY: &str = "lyrebird";
 /// from its Circumvention Settings API), one bridge line each.
 pub const SNOWFLAKE: &str = include_str!("../bridges/snowflake.txt");
 
+/// The Tor Project's built-in meek bridge (`ci/tor/builtin-bridges.sh`):
+/// HTTPS to a CDN, which a network that lets the web through can't tell
+/// from any other site's traffic. Slow (every cell is an HTTPS request),
+/// so the last resort, for networks where obfs4's ports and Snowflake's
+/// WebRTC are both closed (`ci/tor/blocked-net.sh`, `strict`).
+pub const MEEK: &str = include_str!("../bridges/meek.txt");
+
 /// The built-in Snowflake bridge lines.
 pub fn builtin_snowflake() -> Vec<String> {
-    SNOWFLAKE
-        .lines()
+    lines(SNOWFLAKE)
+}
+
+/// The built-in meek bridge lines.
+pub fn builtin_meek() -> Vec<String> {
+    lines(MEEK)
+}
+
+fn lines(list: &str) -> Vec<String> {
+    list.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .map(str::to_string)

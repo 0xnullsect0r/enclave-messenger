@@ -1630,8 +1630,8 @@ msgid "Enclave PIN removed. Anyone using this device can open Enclave."
 msgstr "‫Enclave PIN removed. Anyone using this device can open Enclave.‬"
 
 #: enclave-vault/src/engine.rs
-msgid "Enclave PIN set. If you had an emergency PIN, set it again with {} digits."
-msgstr "‫Enclave PIN set. If you had an emergency PIN, set it again with ‬{}‫ digits.‬"
+msgid "Enclave PIN set. An emergency PIN, if you had one, was removed: set it again with {} digits."
+msgstr "‫Enclave PIN set. An emergency PIN, if you had one, was removed: set it again with ‬{}‫ digits.‬"
 
 #: enclave-vault/src/engine.rs
 msgid "Enclave PIN set. Turn on biometric unlock again in Settings."
@@ -2758,8 +2758,8 @@ msgid "Off the record: nobody can prove to others who wrote these messages. Admi
 msgstr "‫Off the record: nobody can prove to others who wrote these messages. Admins can change this.‬"
 
 #: ui/app.slint
-msgid "Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges or Snowflake, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org."
-msgstr "‫Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges or Snowflake, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org.‬"
+msgid "Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges, Snowflake or meek, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org."
+msgstr "‫Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges, Snowflake or meek, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org.‬"
 
 #: enclave-vault/src/engine.rs
 msgid "Offline. Messages will send when you're back."
@@ -3938,8 +3938,8 @@ msgid "Snowflake"
 msgstr "‫Snowflake‬"
 
 #: ui/app.slint
-msgid "Snowflake didn't get through from this network. The built-in bridges may."
-msgstr "‫Snowflake didn't get through from this network. The built-in bridges may.‬"
+msgid "Snowflake didn't get through from this network. meek, which looks like visiting a website, usually does."
+msgstr "‫Snowflake didn't get through from this network. meek, which looks like visiting a website, usually does.‬"
 
 #: ui/app.slint
 msgid "Snowflake ✓"
@@ -4653,6 +4653,10 @@ msgstr "‫Try a bridge‬"
 msgid "Try again"
 msgstr "‫Try again‬"
 
+#: ui/app.slint
+msgid "Try meek"
+msgstr "‫Try meek‬"
+
 #: enclave-vault/src/engine.rs
 msgid "Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call."
 msgstr "‫Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call.‬"
@@ -4864,6 +4868,10 @@ msgstr "‫Using Snowflake: Tor traffic passes through volunteers' browsers, and
 #: ui/app.slint
 msgid "Using Tor's built-in bridges."
 msgstr "‫Using Tor's built-in bridges.‬"
+
+#: ui/app.slint
+msgid "Using meek: Tor traffic looks like visits to an ordinary website. Slower, but it gets through networks that let only the web out."
+msgstr "‫Using meek: Tor traffic looks like visits to an ordinary website. Slower, but it gets through networks that let only the web out.‬"
 
 #: ui/app.slint
 msgid "Using your own bridges."
@@ -5352,6 +5360,18 @@ msgstr "‫iPhone can't block screenshots. Enclave blurs itself in the app switc
 #: ui/app.slint
 msgid "length unknown"
 msgstr "‫length unknown‬"
+
+#: ui/app.slint
+msgid "meek"
+msgstr "‫meek‬"
+
+#: ui/app.slint
+msgid "meek didn't get through from this network. The built-in bridges may."
+msgstr "‫meek didn't get through from this network. The built-in bridges may.‬"
+
+#: ui/app.slint
+msgid "meek ✓"
+msgstr "‫meek ✓‬"
 
 #: ui/app.slint
 msgid "obfs4 … cert=… iat-mode=0"

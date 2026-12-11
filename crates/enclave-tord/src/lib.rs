@@ -52,8 +52,9 @@ pub fn install_tls_provider() {
 pub struct ArtiDialer(pub std::sync::Arc<arti_client::TorClient<tor_rtcompat::PreferredRuntime>>);
 
 /// arti reports that the network filters connections to Tor: they open, and
-/// the handshake is cut, again and again ([`ArtiDialer::bootstrap`]). tord
-/// then tells netd Tor is blocked, as when the bootstrap budget ran out.
+/// the handshake is cut, again and again, or none gets through at all for
+/// 40 s ([`ArtiDialer::bootstrap`]). tord then tells netd Tor is blocked,
+/// as when the bootstrap budget ran out.
 #[cfg(feature = "tor")]
 #[derive(Debug)]
 pub struct Filtering;
@@ -78,6 +79,13 @@ mod arti {
     /// Times in a row arti must report [`super::Filtering`] before it is
     /// said: a verdict arti goes back on isn't one.
     const FILTERED_FOR: u32 = 3;
+    /// Seconds in a row arti may find no way to Tor at all (it is "offline"
+    /// or "can't reach Tor": connections time out, as on a network that
+    /// drops packets to every relay rather than cutting the handshake)
+    /// before that is said as [`super::Filtering`] too, without bridges.
+    /// A network that drops Tor's packets used to cost the whole 150 s
+    /// budget before the app offered bridges (`ci/tor/blocked-net.sh`).
+    const UNREACHED_FOR: u32 = 40;
 
     impl ArtiDialer {
         /// Bootstrap a Tor client keeping its state and cache under `dir`,
@@ -89,6 +97,7 @@ mod arti {
             dir: &std::path::Path,
             bridges: &[String],
             managed: &[(String, std::net::SocketAddr)],
+            report: bool,
         ) -> std::io::Result<Self> {
             use arti_client::config::pt::TransportConfigBuilder;
             let mut b = arti_client::config::TorClientConfigBuilder::from_directories(
@@ -143,6 +152,8 @@ mod arti {
                 let boot = client.bootstrap();
                 tokio::pin!(boot);
                 let mut filtered_for = 0;
+                let mut unreached_for = 0;
+                let mut said: Option<String> = None;
                 loop {
                     tokio::select! {
                         r = &mut boot => break r.map_err(std::io::Error::other),
@@ -154,13 +165,27 @@ mod arti {
                             // rather than when the budget runs out. With
                             // bridges it isn't: a slow bridge is still coming
                             // up, and this is said of it too.
-                            let filtered = bridges.is_empty()
-                                && matches!(
-                                    client.bootstrap_status().blocked().map(|b| b.kind()),
-                                    Some(arti_client::status::BlockageKind::Filtering)
-                                );
+                            use arti_client::status::BlockageKind as K;
+                            let status = client.bootstrap_status();
+                            let blocked = status.blocked();
+                            let kind = blocked.as_ref().map(|b| b.kind());
+                            if report {
+                                let now = blocked.as_ref().map(|b| b.to_string());
+                                if now != said {
+                                    eprintln!(
+                                        "enclave-tord: tor {:.0}%: {}",
+                                        status.as_frac() * 100.0,
+                                        now.as_deref().unwrap_or("no blockage")
+                                    );
+                                    said = now;
+                                }
+                            }
+                            let filtered = bridges.is_empty() && matches!(kind, Some(K::Filtering));
                             filtered_for = if filtered { filtered_for + 1 } else { 0 };
-                            if filtered_for >= FILTERED_FOR {
+                            let unreached = bridges.is_empty()
+                                && matches!(kind, Some(K::Offline | K::CantReachTor));
+                            unreached_for = if unreached { unreached_for + 1 } else { 0 };
+                            if filtered_for >= FILTERED_FOR || unreached_for >= UNREACHED_FOR {
                                 break Err(std::io::Error::other(Filtering));
                             }
                         }

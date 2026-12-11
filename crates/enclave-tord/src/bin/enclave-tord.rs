@@ -10,5 +10,10 @@ fn main() -> std::process::ExitCode {
             .with_ansi(false)
             .try_init();
     }
+    // Addresses and identities unscrubbed in that log (diagnosis only: a
+    // bridge's real identity when its line names the wrong one).
+    #[cfg(feature = "arti-log")]
+    let _unsafe_log = std::env::var_os("ENCLAVE_TOR_LOG_UNSAFE")
+        .and_then(|_| safelog::disable_safe_logging().ok());
     enclave_tord::daemon::main_with(std::env::args().skip(1).collect())
 }

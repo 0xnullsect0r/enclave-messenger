@@ -1630,8 +1630,8 @@ msgid "Enclave PIN removed. Anyone using this device can open Enclave."
 msgstr "[Éñçlávé PÍÑ rémóvéd. Áñýóñé úsíñg thís dévíçé çáñ ópéñ Éñçlávé.·························]"
 
 #: enclave-vault/src/engine.rs
-msgid "Enclave PIN set. If you had an emergency PIN, set it again with {} digits."
-msgstr "[Éñçlávé PÍÑ sét. Íf ýóú hád áñ émérgéñçý PÍÑ, sét ít ágáíñ wíth ·························{} dígíts.···]"
+msgid "Enclave PIN set. An emergency PIN, if you had one, was removed: set it again with {} digits."
+msgstr "[Éñçlávé PÍÑ sét. Áñ émérgéñçý PÍÑ, íf ýóú hád óñé, wás rémóvéd: sét ít ágáíñ wíth ································{} dígíts.···]"
 
 #: enclave-vault/src/engine.rs
 msgid "Enclave PIN set. Turn on biometric unlock again in Settings."
@@ -2758,8 +2758,8 @@ msgid "Off the record: nobody can prove to others who wrote these messages. Admi
 msgstr "[Óff thé réçórd: ñóbódý çáñ próvé tó óthérs whó wróté thésé mésságés. Ádmíñs çáñ çháñgé thís.····································]"
 
 #: ui/app.slint
-msgid "Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges or Snowflake, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org."
-msgstr "[Óff. Íf ýóúr ñétwórk blóçks Tór, á brídgé géts áróúñd ít. Úsé Tór's búílt-íñ brídgés ór Sñówfláké, ór pásté óbfs4 ór WébTúññél brídgé líñés fróm brídgés.tórprójéçt.órg.···································································]"
+msgid "Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges, Snowflake or meek, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org."
+msgstr "[Óff. Íf ýóúr ñétwórk blóçks Tór, á brídgé géts áróúñd ít. Úsé Tór's búílt-íñ brídgés, Sñówfláké ór méék, ór pásté óbfs4 ór WébTúññél brídgé líñés fróm brídgés.tórprójéçt.órg.·····································································]"
 
 #: enclave-vault/src/engine.rs
 msgid "Offline. Messages will send when you're back."
@@ -3938,8 +3938,8 @@ msgid "Snowflake"
 msgstr "[Sñówfláké···]"
 
 #: ui/app.slint
-msgid "Snowflake didn't get through from this network. The built-in bridges may."
-msgstr "[Sñówfláké dídñ't gét thróúgh fróm thís ñétwórk. Thé búílt-íñ brídgés máý.·····························]"
+msgid "Snowflake didn't get through from this network. meek, which looks like visiting a website, usually does."
+msgstr "[Sñówfláké dídñ't gét thróúgh fróm thís ñétwórk. méék, whíçh lóóks líké vísítíñg á wébsíté, úsúállý dóés.·········································]"
 
 #: ui/app.slint
 msgid "Snowflake ✓"
@@ -4653,6 +4653,10 @@ msgstr "[Trý á brídgé····]"
 msgid "Try again"
 msgstr "[Trý ágáíñ···]"
 
+#: ui/app.slint
+msgid "Try meek"
+msgstr "[Trý méék···]"
+
 #: enclave-vault/src/engine.rs
 msgid "Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call."
 msgstr "[Trý thé \"Çhéçk çódé\" búttóñ ábóvé. Wíth á réál pérsóñ ýóú'd çómpáré thósé ñúmbérs fáçé tó fáçé ór óñ á çáll.···········································]"
@@ -4864,6 +4868,10 @@ msgstr "[Úsíñg Sñówfláké: Tór tráffíç pássés thróúgh vólúñté�
 #: ui/app.slint
 msgid "Using Tor's built-in bridges."
 msgstr "[Úsíñg Tór's búílt-íñ brídgés.···········]"
+
+#: ui/app.slint
+msgid "Using meek: Tor traffic looks like visits to an ordinary website. Slower, but it gets through networks that let only the web out."
+msgstr "[Úsíñg méék: Tór tráffíç lóóks líké vísíts tó áñ órdíñárý wébsíté. Slówér, bút ít géts thróúgh ñétwórks thát lét óñlý thé wéb óút.···················································]"
 
 #: ui/app.slint
 msgid "Using your own bridges."
@@ -5352,6 +5360,18 @@ msgstr "[íPhóñé çáñ't blóçk sçrééñshóts. Éñçlávé blúrs íts�
 #: ui/app.slint
 msgid "length unknown"
 msgstr "[léñgth úñkñówñ·····]"
+
+#: ui/app.slint
+msgid "meek"
+msgstr "[méék·]"
+
+#: ui/app.slint
+msgid "meek didn't get through from this network. The built-in bridges may."
+msgstr "[méék dídñ't gét thróúgh fróm thís ñétwórk. Thé búílt-íñ brídgés máý.···························]"
+
+#: ui/app.slint
+msgid "meek ✓"
+msgstr "[méék ✓··]"
 
 #: ui/app.slint
 msgid "obfs4 … cert=… iat-mode=0"

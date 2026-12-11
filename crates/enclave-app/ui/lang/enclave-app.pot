@@ -1628,7 +1628,7 @@ msgid "Enclave PIN removed. Anyone using this device can open Enclave."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
-msgid "Enclave PIN set. If you had an emergency PIN, set it again with {} digits."
+msgid "Enclave PIN set. An emergency PIN, if you had one, was removed: set it again with {} digits."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
@@ -2756,7 +2756,7 @@ msgid "Off the record: nobody can prove to others who wrote these messages. Admi
 msgstr ""
 
 #: ui/app.slint
-msgid "Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges or Snowflake, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org."
+msgid "Off. If your network blocks Tor, a bridge gets around it. Use Tor's built-in bridges, Snowflake or meek, or paste obfs4 or WebTunnel bridge lines from bridges.torproject.org."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
@@ -3936,7 +3936,7 @@ msgid "Snowflake"
 msgstr ""
 
 #: ui/app.slint
-msgid "Snowflake didn't get through from this network. The built-in bridges may."
+msgid "Snowflake didn't get through from this network. meek, which looks like visiting a website, usually does."
 msgstr ""
 
 #: ui/app.slint
@@ -4651,6 +4651,10 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
+#: ui/app.slint
+msgid "Try meek"
+msgstr ""
+
 #: enclave-vault/src/engine.rs
 msgid "Try the \"Check code\" button above. With a real person you'd compare those numbers face to face or on a call."
 msgstr ""
@@ -4861,6 +4865,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Using Tor's built-in bridges."
+msgstr ""
+
+#: ui/app.slint
+msgid "Using meek: Tor traffic looks like visits to an ordinary website. Slower, but it gets through networks that let only the web out."
 msgstr ""
 
 #: ui/app.slint
@@ -5349,6 +5357,18 @@ msgstr ""
 
 #: ui/app.slint
 msgid "length unknown"
+msgstr ""
+
+#: ui/app.slint
+msgid "meek"
+msgstr ""
+
+#: ui/app.slint
+msgid "meek didn't get through from this network. The built-in bridges may."
+msgstr ""
+
+#: ui/app.slint
+msgid "meek ✓"
 msgstr ""
 
 #: ui/app.slint
