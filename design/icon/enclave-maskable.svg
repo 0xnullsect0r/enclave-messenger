@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Full bleed, the seal inside the 66% safe zone: Android adaptive and
-       maskable icons and the stores, which cut the shape. -->
-  <rect width="1024" height="1024" fill="#1D5646"/>
-  <path d="M 0 0 L 1024 0 L 1024 250 L 512 600 L 0 250 Z" fill="#327D66"/>
-  <circle cx="512" cy="600" r="160" fill="#F6F3EC"/>
-  <circle cx="512" cy="600" r="111" fill="none" stroke="#D6CFC0" stroke-width="18"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32"><rect width="32" height="32" fill="#070907"/><path d="M10.08,8.6 L15.63,8.6 L14.964,11.56 L12.744,11.56 L10.746,20.44 L12.966,20.44 L12.3,23.4 L6.75,23.4Z" fill="#1aa3ae"/><path d="M19.7,8.6 L25.25,8.6 L21.92,23.4 L16.37,23.4 L17.036,20.44 L19.256,20.44 L21.254,11.56 L19.034,11.56Z" fill="#1aa3ae"/><path d="M15.001,13.04 L18.331,13.04 L16.999,18.96 L13.669,18.96Z" fill="#e2dac2"/></svg>
