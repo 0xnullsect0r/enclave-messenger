@@ -107,8 +107,16 @@ msgstr ""
 msgid "15 minutes"
 msgstr ""
 
+#: ui/controls.slint
+msgid "4 digits"
+msgstr ""
+
 #: ui/app.slint
 msgid "5 minutes"
+msgstr ""
+
+#: ui/controls.slint
+msgid "6 digits"
 msgstr ""
 
 #: enclave-vault/src/engine.rs
@@ -197,6 +205,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "A username server showed people different lists"
+msgstr ""
+
+#: ui/app.slint
+msgid "A {}-digit PIN protects Enclave on this device. It's asked for when Enclave starts or locks, unless biometrics open it."
 msgstr ""
 
 #: ui/app.slint
@@ -301,6 +313,14 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Also hides when you're using Enclave. Uses about 1.1 GB a day. Large files send slowly."
+msgstr ""
+
+#: enclave-vault/src/lock.rs
+msgid "An Enclave PIN has 4 or 6 digits."
+msgstr ""
+
+#: enclave-vault/src/lock.rs
+msgid "An Enclave PIN is digits only."
 msgstr ""
 
 #: ui/app.slint
@@ -463,6 +483,10 @@ msgstr ""
 msgid "Before it is installed, the download is checked against the release its maintainers signed and the public log."
 msgstr ""
 
+#: enclave-vault/src/engine.rs
+msgid "Biometric unlock needs setting up again. Enter your PIN, then turn it on in Settings."
+msgstr ""
+
 #: ui/app.slint
 msgid "Block"
 msgstr ""
@@ -605,6 +629,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Change photo"
+msgstr ""
+
+#: ui/app.slint
+msgid "Change your Enclave PIN"
 msgstr ""
 
 #: ui/app.slint
@@ -760,6 +788,10 @@ msgid "Choose 3 to 5 people you trust and can meet. Each gets a share by message
 msgstr ""
 
 #: ui/app.slint
+msgid "Choose a PIN"
+msgstr ""
+
+#: ui/app.slint
 msgid "Choose a backup file to check"
 msgstr ""
 
@@ -773,10 +805,6 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Choose a new username"
-msgstr ""
-
-#: ui/app.slint
-msgid "Choose a passphrase"
 msgstr ""
 
 #: ui/app.slint
@@ -799,8 +827,20 @@ msgstr ""
 msgid "Choose a video to send"
 msgstr ""
 
+#: ui/controls.slint
+msgid "Choose a {}-digit PIN."
+msgstr ""
+
 #: ui/app.slint
 msgid "Choose again"
+msgstr ""
+
+#: ui/app.slint
+msgid "Choose an Enclave PIN"
+msgstr ""
+
+#: ui/app.slint
+msgid "Choose an Enclave PIN: this computer has no keyring, so Enclave's keys are kept in files, and the PIN protects them."
 msgstr ""
 
 #: ui/app.slint
@@ -992,15 +1032,15 @@ msgid "Couldn't cancel your invite links. Check your connection and try again."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
+msgid "Couldn't change the PIN: {}"
+msgstr ""
+
+#: enclave-vault/src/engine.rs
 msgid "Couldn't change the folder."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
 msgid "Couldn't change the mode. Check your connection."
-msgstr ""
-
-#: enclave-vault/src/engine.rs
-msgid "Couldn't change the passphrase: {}"
 msgstr ""
 
 #: enclave-vault/src/engine.rs
@@ -1352,6 +1392,10 @@ msgid "Couldn't transcribe that voice note."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
+msgid "Couldn't turn on biometric unlock. Enter your PIN again (lock and unlock), then try once more."
+msgstr ""
+
+#: enclave-vault/src/engine.rs
 msgid "Couldn't unpin that message. Check your connection."
 msgstr ""
 
@@ -1397,6 +1441,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Delete"
+msgstr ""
+
+#: ui/controls.slint
+msgid "Delete a digit"
 msgstr ""
 
 #: ui/app.slint
@@ -1563,8 +1611,36 @@ msgstr ""
 msgid "Enclave"
 msgstr ""
 
+#: ui/app.slint ui/controls.slint
+msgid "Enclave PIN"
+msgstr ""
+
 #: ui/app.slint
-msgid "Enclave asks for it each time it starts on this device."
+msgid "Enclave PIN (optional): asked for when Enclave starts, unless your fingerprint or face opens it."
+msgstr ""
+
+#: ui/app.slint
+msgid "Enclave PIN chosen ({} digits)."
+msgstr ""
+
+#: enclave-vault/src/engine.rs
+msgid "Enclave PIN removed. Anyone using this device can open Enclave."
+msgstr ""
+
+#: enclave-vault/src/engine.rs
+msgid "Enclave PIN set. If you had an emergency PIN, set it again with {} digits."
+msgstr ""
+
+#: enclave-vault/src/engine.rs
+msgid "Enclave PIN set. Turn on biometric unlock again in Settings."
+msgstr ""
+
+#: enclave-vault/src/engine.rs
+msgid "Enclave PIN set. You'll enter it when Enclave starts."
+msgstr ""
+
+#: ui/app.slint
+msgid "Enclave asks for it when it starts or locks. After five wrong tries, each next one waits longer, up to an hour. If you forget it, your recovery words bring your account back."
 msgstr ""
 
 #: ui/app.slint
@@ -1679,6 +1755,10 @@ msgstr ""
 msgid "Enclave {} is available"
 msgstr ""
 
+#: enclave-vault/src/engine.rs
+msgid "Enclave's keys are in files on this computer, so it can't keep your PIN for biometric unlock."
+msgstr ""
+
 #: enclave-app/src/vault.rs
 msgid "Enclave's vault stopped ({}). Restart Enclave."
 msgstr ""
@@ -1695,6 +1775,14 @@ msgstr ""
 msgid "Enter my own"
 msgstr ""
 
+#: ui/controls.slint
+msgid "Enter the same PIN again."
+msgstr ""
+
+#: ui/app.slint
+msgid "Enter your Enclave PIN."
+msgstr ""
+
 #: enclave-vault/src/engine.rs
 msgid "Enter your PIN on the recovery words sheet first."
 msgstr ""
@@ -1705,6 +1793,10 @@ msgstr ""
 
 #: enclave-vault/src/engine.rs
 msgid "Enter your PIN to delete your account."
+msgstr ""
+
+#: ui/app.slint
+msgid "Enter your PIN to open Enclave."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
@@ -2504,7 +2596,7 @@ msgid "Name it (optional)"
 msgstr ""
 
 #: ui/app.slint
-msgid "Needed: this device has no keyring, so Enclave's keys are kept in files, and the passphrase protects them."
+msgid "Needed: this device has no keyring, so Enclave's keys are kept in files, and the PIN protects them."
 msgstr ""
 
 #: ui/app.slint
@@ -2537,10 +2629,6 @@ msgstr ""
 
 #: ui/app.slint
 msgid "New messages in this conversation disappear from both phones this long after they're read. Anyone can still take a screenshot."
-msgstr ""
-
-#: ui/app.slint
-msgid "New passphrase"
 msgstr ""
 
 #: ui/app.slint
@@ -2603,6 +2691,10 @@ msgstr ""
 msgid "Nobody can prove to others who wrote these messages."
 msgstr ""
 
+#: ui/app.slint
+msgid "Nobody can reset it; if you forget it, your recovery words bring your account back."
+msgstr ""
+
 #: enclave-vault/src/engine.rs
 msgid "Nobody has that username. Check the spelling, or ask them for their invite link."
 msgstr ""
@@ -2624,7 +2716,7 @@ msgid "Not now"
 msgstr ""
 
 #: enclave-vault/src/engine.rs
-msgid "Not unlocked. Type your PIN instead."
+msgid "Not unlocked. Enter your PIN instead."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
@@ -2649,6 +2741,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Notifications say \"New message\" only. Turn previews on to see who wrote and the start of the message, readable only by your devices."
+msgstr ""
+
+#: ui/controls.slint
+msgid "OK"
 msgstr ""
 
 #: ui/app.slint
@@ -2868,6 +2964,10 @@ msgid "Opening…"
 msgstr ""
 
 #: ui/app.slint
+msgid "Opens Enclave without the PIN. The PIN stays the backup; removing a device, new recovery words and deleting your account still ask for your recovery words or PIN."
+msgstr ""
+
+#: ui/app.slint
 msgid "Opens the screen lock only. Removing a device, new recovery words and deleting your account still need your PIN."
 msgstr ""
 
@@ -2888,11 +2988,11 @@ msgid "Option 4 (optional)"
 msgstr ""
 
 #: ui/app.slint
-msgid "Optional. A username is public, like an email address: anyone who knows it can send you a message request."
+msgid "Optional. A 4- or 6-digit PIN that Enclave asks for when it starts or locks."
 msgstr ""
 
 #: ui/app.slint
-msgid "Optional. Enclave would ask for it each time it starts on this device."
+msgid "Optional. A username is public, like an email address: anyone who knows it can send you a message request."
 msgstr ""
 
 #: ui/app.slint
@@ -2929,22 +3029,6 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Passphrase"
-msgstr ""
-
-#: ui/app.slint
-msgid "Passphrase for this device"
-msgstr ""
-
-#: ui/app.slint
-msgid "Passphrase for this device (optional)"
-msgstr ""
-
-#: enclave-vault/src/engine.rs
-msgid "Passphrase removed. Anyone using this device can open Enclave."
-msgstr ""
-
-#: enclave-vault/src/engine.rs
-msgid "Passphrase set. You'll type it each time Enclave starts."
 msgstr ""
 
 #: ui/app.slint
@@ -3208,11 +3292,11 @@ msgid "Remove"
 msgstr ""
 
 #: ui/app.slint
-msgid "Remove device"
+msgid "Remove PIN"
 msgstr ""
 
 #: ui/app.slint
-msgid "Remove passphrase"
+msgid "Remove device"
 msgstr ""
 
 #: ui/app.slint
@@ -3696,6 +3780,10 @@ msgid "Set PIN"
 msgstr ""
 
 #: ui/app.slint
+msgid "Set a PIN"
+msgstr ""
+
+#: ui/app.slint
 msgid "Set a PIN, and Enclave asks for it before removing a device, changing your recovery words or deleting your account. Someone who picks up your unlocked phone can't do those."
 msgstr ""
 
@@ -3887,6 +3975,10 @@ msgstr ""
 msgid "Standard"
 msgstr ""
 
+#: ui/controls.slint
+msgid "Start over"
+msgstr ""
+
 #: ui/app.slint
 msgid "Start your first conversation"
 msgstr ""
@@ -3985,6 +4077,14 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Straight to each server's own address, no Tor. The server learns the address you're sending from, and so does your network. Messages stay sealed and unreadable either way."
+msgstr ""
+
+#: ui/app.slint
+msgid "Switch to a PIN"
+msgstr ""
+
+#: ui/app.slint
+msgid "Switch to an Enclave PIN"
 msgstr ""
 
 #: ui/app.slint
@@ -4332,15 +4432,11 @@ msgid "This computer has no Touch ID or Windows Hello set up."
 msgstr ""
 
 #: ui/app.slint
-msgid "This computer has no keyring for Enclave's keys, so they are kept in files. A passphrase protects them if someone copies those files. You'll type it each time Enclave starts; if you forget it, your recovery words bring your account back."
-msgstr ""
-
-#: ui/app.slint
-msgid "This computer has no keyring for Enclave's keys, so they are kept in files. Choose a passphrase: it protects them if someone copies those files."
+msgid "This computer has no keyring for Enclave's keys, so they are kept in files. An Enclave PIN protects them if someone copies those files. You'll enter it each time Enclave starts; if you forget it, your recovery words bring your account back."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
-msgid "This computer keeps Enclave's keys in files, so the passphrase can't be removed."
+msgid "This computer keeps Enclave's keys in files, so the Enclave PIN can't be removed."
 msgstr ""
 
 #: ui/app.slint
@@ -4425,6 +4521,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "This version of Windows can't hide Enclave from screen capture. Windows 10 version 2004 or later can."
+msgstr ""
+
+#: ui/controls.slint
+msgid "Those didn't match. Choose your PIN again."
 msgstr ""
 
 #: enclave-vault/src/engine.rs
@@ -4571,6 +4671,10 @@ msgstr ""
 msgid "Turn off the PIN"
 msgstr ""
 
+#: enclave-vault/src/engine.rs
+msgid "Turn on biometric unlock"
+msgstr ""
+
 #: enclave-vault/src/engine/transcribing.rs
 msgid "Turn on transcription in Settings first."
 msgstr ""
@@ -4593,10 +4697,6 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Type or paste the coordinates. Enclave doesn't look anything up and shows no map, so nobody else learns the place."
-msgstr ""
-
-#: ui/app.slint
-msgid "Type your PIN to open Enclave."
 msgstr ""
 
 #: ui/app.slint
@@ -4695,6 +4795,14 @@ msgstr ""
 msgid "Use UnifiedPush"
 msgstr ""
 
+#: ui/controls.slint
+msgid "Use a 4-digit PIN"
+msgstr ""
+
+#: ui/controls.slint
+msgid "Use a 6-digit PIN"
+msgstr ""
+
 #: ui/app.slint
 msgid "Use a bridge"
 msgstr ""
@@ -4721,6 +4829,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Use where the phone is, or type the coordinates. Enclave doesn't look anything up and shows no map, so nobody else learns the place."
+msgstr ""
+
+#: ui/app.slint
+msgid "Use your {} or enter your Enclave PIN."
 msgstr ""
 
 #: ui/app.slint
@@ -5012,11 +5124,11 @@ msgid "You started a video call"
 msgstr ""
 
 #: ui/app.slint
-msgid "You'll stop getting its messages. Someone would have to add you again."
+msgid "You still use a passphrase from an earlier version. Switch to a 4- or 6-digit Enclave PIN: it's quicker to enter, and wrong tries are slowed down."
 msgstr ""
 
 #: ui/app.slint
-msgid "You'll type it each time Enclave starts. Nobody can reset it; if you forget it, your recovery words bring your account back."
+msgid "You'll stop getting its messages. Someone would have to add you again."
 msgstr ""
 
 #: enclave-vault/src/engine/call_links.rs enclave-vault/src/engine/calling.rs enclave-vault/src/engine/group_calling.rs
@@ -5089,6 +5201,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Your edit replaces the text for everyone and shows as edited. Their app may keep the original."
+msgstr ""
+
+#: enclave-vault/src/engine.rs
+msgid "Your emergency PIN needs {} digits, like your Enclave PIN, so it can be entered in its place."
 msgstr ""
 
 #: ui/app.slint
@@ -5405,6 +5521,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "{}: {} of {}"
+msgstr ""
+
+#: ui/controls.slint
+msgid "{}: {} of {} digits"
 msgstr ""
 
 #: ui/app.slint

@@ -13,10 +13,10 @@ import { Tokens } from "tokens.slint";
 import { AboutSlint, ListView } from "std-widgets.slint";
 import {
     Body, Secondary, Caption, Title, ScreenTitle, Code, Seal, SealState, SealClose, PrimaryButton,
-    QuietButton, ActionTile, Field, Avatar, Notice, Icons, Spinner,
+    QuietButton, ActionTile, Field, Avatar, Notice, Icons, Spinner, DialPad, PinSetup, PinText,
 } from "controls.slint";
 
-export { Tokens }
+export { Tokens, PinText }
 
 // 0 = waiting for them, 1 = request to us, 2 = talking.
 export struct ContactRow {
@@ -242,7 +242,7 @@ export struct StickerCell {
 }
 
 export enum Screen { welcome, name, setting-up, join, locked, main, restore }
-export enum Sheet { none, record, story, my-story, story-audience, gifs, pack-preview, open-map, view-once, emoji, forward, call-route, servers, about, licences, my-code, add, check-code, settings, recovery, new-group, devices, meet, timer, attach, members, poll, friends, share, conversation, share-contact, location, gallery, report, stickers, new-pack, change-words, player, delete-account, crashes, bridges }
+export enum Sheet { none, record, story, my-story, story-audience, gifs, pack-preview, open-map, view-once, emoji, forward, call-route, servers, about, licences, my-code, add, check-code, settings, recovery, new-group, devices, meet, timer, attach, members, poll, friends, share, conversation, share-contact, location, gallery, report, stickers, new-pack, change-words, player, delete-account, crashes, bridges, pin }
 
 component DeliveryMark inherits Rectangle {
     in property <int> status;
@@ -1698,6 +1698,12 @@ export component AppWindow inherits Window {
     // Touch ID or Windows Hello for the app lock: its name where set up.
     in property <string> biometric;
     in property <bool> biometric-on;
+    // The profile's lock is an Enclave PIN of this many digits (4 or 6),
+    // asked for on the dial pad; 0: a passphrase from before, or none.
+    in property <int> pin-length;
+    // The PIN sheet chooses the PIN for setting up (kept in
+    // new-passphrase for Create) rather than setting it now.
+    property <bool> pin-for-setup;
     callback unlock-biometric();
     callback set-biometric(bool);
     in property <[LicenceEntry]> licences;
@@ -2041,16 +2047,25 @@ export component AppWindow inherits Window {
                             clicked => { root.server-pick-for = 0; root.chosen-server = root.home-id; root.sheet = Sheet.servers; }
                         }
                     }
-                    if root.can-join && (!root.phone || root.file-keys): Field {
-                        placeholder: root.file-keys ? @tr("Passphrase for this device") : @tr("Passphrase for this device (optional)");
-                        secret: true;
-                        text <=> root.new-passphrase;
+                    if root.can-join: HorizontalLayout {
+                        spacing: Tokens.space-s;
+                        Secondary {
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                            text: root.new-passphrase != ""
+                                ? @tr("Enclave PIN chosen ({} digits).", root.new-passphrase.character-count)
+                                : root.file-keys
+                                ? @tr("Choose an Enclave PIN: this computer has no keyring, so Enclave's keys are kept in files, and the PIN protects them.")
+                                : @tr("Enclave PIN (optional): asked for when Enclave starts, unless your fingerprint or face opens it.");
+                        }
+                        QuietButton {
+                            text: root.new-passphrase != "" ? @tr("Change") : @tr("Choose a PIN");
+                            outlined: true;
+                            clicked => { root.pin-for-setup = true; root.sheet = Sheet.pin; }
+                        }
                     }
-                    if root.can-join && root.file-keys && root.new-passphrase == "": Secondary {
-                        text: @tr("This computer has no keyring for Enclave's keys, so they are kept in files. Choose a passphrase: it protects them if someone copies those files.");
-                    }
-                    if root.can-join && (!root.phone || root.file-keys) && root.new-passphrase != "": Secondary {
-                        text: @tr("You'll type it each time Enclave starts. Nobody can reset it; if you forget it, your recovery words bring your account back.");
+                    if root.can-join && root.new-passphrase != "": Secondary {
+                        text: @tr("Nobody can reset it; if you forget it, your recovery words bring your account back.");
                     }
                     HorizontalLayout {
                         alignment: start;
@@ -2078,17 +2093,11 @@ export component AppWindow inherits Window {
                     VerticalLayout {
                         width: min(440px, root.area-width - 2 * Tokens.space-l);
                         spacing: Tokens.space-m;
-                        ScreenTitle { text: @tr("Choose a passphrase"); }
-                        Secondary { text: @tr("This computer has no keyring for Enclave's keys, so they are kept in files. A passphrase protects them if someone copies those files. You'll type it each time Enclave starts; if you forget it, your recovery words bring your account back."); }
-                        Field { placeholder: @tr("Passphrase"); secret: true; text <=> root.new-passphrase; }
-                        HorizontalLayout {
-                            alignment: start;
-                            PrimaryButton {
-                                text: root.busy ? @tr("Saving…") : @tr("Set");
-                                working: root.busy;
-                                enabled: root.new-passphrase != "" && !root.busy;
-                                clicked => { root.set-passphrase(root.new-passphrase); }
-                            }
+                        ScreenTitle { text: @tr("Choose an Enclave PIN"); }
+                        Secondary { text: @tr("This computer has no keyring for Enclave's keys, so they are kept in files. An Enclave PIN protects them if someone copies those files. You'll enter it each time Enclave starts; if you forget it, your recovery words bring your account back."); }
+                        PinSetup {
+                            enabled: !root.busy;
+                            chosen(p) => { root.set-passphrase(p); }
                         }
                     }
                 }
@@ -2109,16 +2118,27 @@ export component AppWindow inherits Window {
                     Secondary {
                         text: root.pin-lock && !root.app-lock
                             ? @tr("Use your {} or your phone's screen lock to open Enclave.", root.biometric)
-                            : root.pin-lock ? @tr("Type your PIN to open Enclave.") : @tr("Type your passphrase to open your messages on this computer.");
+                            : root.pin-length > 0 && root.biometric-on ? @tr("Use your {} or enter your Enclave PIN.", root.biometric)
+                            : root.pin-length > 0 ? @tr("Enter your Enclave PIN.")
+                            : root.pin-lock ? @tr("Enter your PIN to open Enclave.") : @tr("Type your passphrase to open your messages on this computer.");
                     }
-                    // Locked by the fingerprint alone (a phone): the system's
-                    // prompt comes up by itself.
-                    if root.pin-lock && !root.app-lock: Rectangle {
+                    // Biometrics first, by themselves: the fingerprint
+                    // alone (a phone), or in front of a PIN.
+                    if root.biometric-on || (root.pin-lock && !root.app-lock): Rectangle {
                         height: 0;
                         init => { root.unlock-biometric(); }
                     }
-                    if !(root.pin-lock && !root.app-lock): Field {
-                        placeholder: root.pin-lock ? @tr("PIN") : @tr("Passphrase");
+                    // The Enclave PIN (and the app PIN) on the dial pad.
+                    if root.pin-length > 0 || (root.pin-lock && root.app-lock): DialPad {
+                        length: root.pin-lock ? 0 : root.pin-length;
+                        label: root.pin-lock ? @tr("PIN") : @tr("Enclave PIN");
+                        enabled: !root.busy;
+                        value <=> root.passphrase-input;
+                        done(v) => { root.unlock(v); root.passphrase-input = ""; }
+                    }
+                    // A passphrase from before the Enclave PIN.
+                    if root.pin-length == 0 && !root.pin-lock: Field {
+                        placeholder: @tr("Passphrase");
                         secret: true;
                         text <=> root.passphrase-input;
                         accepted => { if root.passphrase-input != "" { root.unlock(root.passphrase-input); root.passphrase-input = ""; } }
@@ -2128,22 +2148,24 @@ export component AppWindow inherits Window {
                         text: root.unlock-error;
                         color: Tokens.danger;
                         font-size: Tokens.type-secondary;
+                        horizontal-alignment: root.pin-length > 0 || root.pin-lock ? center : left;
                         wrap: word-wrap;
                     }
+                    if root.busy && root.pin-length > 0: Secondary { text: @tr("Opening…"); horizontal-alignment: center; }
                     HorizontalLayout {
-                        alignment: start;
+                        alignment: root.pin-length > 0 || root.pin-lock ? center : start;
                         spacing: Tokens.space-s;
                         if root.pin-lock && !root.app-lock: PrimaryButton {
                             text: @tr("Unlock");
                             clicked => { root.unlock-biometric(); }
                         }
-                        if !(root.pin-lock && !root.app-lock): PrimaryButton {
+                        if root.pin-length == 0 && !root.pin-lock: PrimaryButton {
                             text: root.busy ? @tr("Opening…") : @tr("Unlock");
                             working: root.busy;
                             enabled: root.passphrase-input != "" && !root.busy;
                             clicked => { root.unlock(root.passphrase-input); root.passphrase-input = ""; }
                         }
-                        if root.pin-lock && root.app-lock && root.biometric-on: QuietButton {
+                        if root.biometric-on && !(root.pin-lock && !root.app-lock): QuietButton {
                             text: @tr("Use {}", root.biometric);
                             clicked => { root.unlock-biometric(); }
                         }
@@ -4934,29 +4956,35 @@ export component AppWindow inherits Window {
                 }
             }
             if root.can-join: Rectangle { height: 1px; background: Tokens.hairline; }
-            if root.can-join: Body { text: @tr("Passphrase"); font-weight: 600; }
+            if root.can-join: Body { text: @tr("Enclave PIN"); font-weight: 600; }
             if root.can-join: Secondary {
-                text: root.can-lock
-                    ? @tr("Enclave asks for it each time it starts on this device.")
+                text: root.can-lock && root.pin-length > 0
+                    ? @tr("A {}-digit PIN protects Enclave on this device. It's asked for when Enclave starts or locks, unless biometrics open it.", root.pin-length)
+                    : root.can-lock
+                    ? @tr("You still use a passphrase from an earlier version. Switch to a 4- or 6-digit Enclave PIN: it's quicker to enter, and wrong tries are slowed down.")
                     : root.file-keys
-                    ? @tr("Needed: this device has no keyring, so Enclave's keys are kept in files, and the passphrase protects them.")
-                    : @tr("Optional. Enclave would ask for it each time it starts on this device.");
+                    ? @tr("Needed: this device has no keyring, so Enclave's keys are kept in files, and the PIN protects them.")
+                    : @tr("Optional. A 4- or 6-digit PIN that Enclave asks for when it starts or locks.");
             }
             if root.can-join: HorizontalLayout {
-                spacing: Tokens.space-s;
-                Field { placeholder: root.can-lock ? @tr("New passphrase") : @tr("Passphrase"); secret: true; text <=> root.new-passphrase; horizontal-stretch: 1; }
-                PrimaryButton {
-                    text: root.busy ? @tr("Saving…") : (root.can-lock ? @tr("Change") : @tr("Set"));
-                    working: root.busy;
-                    enabled: root.new-passphrase != "" && !root.busy;
-                    clicked => { root.set-passphrase(root.new-passphrase); }
-                }
-            }
-            if root.can-lock: HorizontalLayout {
                 alignment: start;
                 spacing: Tokens.space-s;
-                QuietButton { text: @tr("Lock now"); outlined: true; clicked => { root.sheet = Sheet.none; root.lock-now(); } }
-                if !root.file-keys: QuietButton { text: @tr("Remove passphrase"); danger: true; clicked => { root.set-passphrase(""); } }
+                PrimaryButton {
+                    text: root.busy ? @tr("Saving…")
+                        : root.can-lock && root.pin-length > 0 ? @tr("Change PIN")
+                        : root.can-lock ? @tr("Switch to a PIN") : @tr("Set a PIN");
+                    working: root.busy;
+                    enabled: !root.busy;
+                    clicked => { root.pin-for-setup = false; root.sheet = Sheet.pin; }
+                }
+                if root.can-lock: QuietButton { text: @tr("Lock now"); outlined: true; clicked => { root.sheet = Sheet.none; root.lock-now(); } }
+                if root.can-lock && !root.file-keys: QuietButton { text: @tr("Remove PIN"); danger: true; clicked => { root.set-passphrase(""); } }
+            }
+            if root.can-lock && root.pin-length > 0 && root.biometric != "" && !root.file-keys: SwitchRow {
+                label: @tr("Unlock with {}", root.biometric);
+                detail: @tr("Opens Enclave without the PIN. The PIN stays the backup; removing a device, new recovery words and deleting your account still ask for your recovery words or PIN.");
+                on: root.biometric-on;
+                toggled => { root.set-biometric(!root.biometric-on); }
             }
             Rectangle { height: 1px; background: Tokens.hairline; }
             Body { text: @tr("Screen lock"); font-weight: 600; }
@@ -5665,6 +5693,27 @@ export component AppWindow inherits Window {
             if !root.can-link: Secondary { text: @tr("Only your first device can link new ones."); }
         }
 
+        if root.sheet == Sheet.pin: SheetFrame {
+            title: root.pin-for-setup || !root.can-lock ? @tr("Choose an Enclave PIN")
+                : root.pin-length > 0 ? @tr("Change your Enclave PIN") : @tr("Switch to an Enclave PIN");
+            max-card-width: 440px;
+            close => { root.sheet = root.pin-for-setup ? Sheet.none : Sheet.settings; }
+            Secondary {
+                text: @tr("Enclave asks for it when it starts or locks. After five wrong tries, each next one waits longer, up to an hour. If you forget it, your recovery words bring your account back.");
+            }
+            PinSetup {
+                enabled: !root.busy;
+                chosen(p) => {
+                    if root.pin-for-setup {
+                        root.new-passphrase = p;
+                        root.sheet = Sheet.none;
+                    } else {
+                        root.set-passphrase(p);
+                        root.sheet = Sheet.settings;
+                    }
+                }
+            }
+        }
         if root.sheet == Sheet.recovery: SheetFrame {
             title: @tr("Your recovery words");
             max-card-width: 640px;

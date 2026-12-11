@@ -2,6 +2,7 @@ package com.aricummings.enclave;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import java.io.File;
@@ -51,10 +52,21 @@ final class Keys {
         return new String(out, StandardCharsets.UTF_8);
     }
 
+    /**
+     * The Enclave PIN kept for biometric unlock (docs/14-storage.md §5): its
+     * key works only for 30 s after the person is recognised (a strong
+     * biometric, or the screen lock that is the prompt's fallback), and
+     * new fingerprints or faces make it unusable for good.
+     */
+    private static boolean authBound(String account) {
+        return account.endsWith("enclave-pin-unlock");
+    }
+
     private static String alias(String account) {
         return "enclave-" + hex(account);
     }
 
+    @SuppressWarnings("deprecation") // Android 9 and 10: setUserAuthenticationValidityDurationSeconds
     private static SecretKey key(Context c, String account, boolean create) throws Exception {
         KeyStore ks = KeyStore.getInstance(STORE);
         ks.load(null);
@@ -69,12 +81,21 @@ final class Keys {
         for (boolean sb : strongBox ? new boolean[] {true, false} : new boolean[] {false}) {
             try {
                 KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE);
-                g.init(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                KeyGenParameterSpec.Builder b = new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                         .setKeySize(256)
-                        .setIsStrongBoxBacked(sb)
-                        .build());
+                        .setIsStrongBoxBacked(sb);
+                if (authBound(account)) {
+                    b.setUserAuthenticationRequired(true).setInvalidatedByBiometricEnrollment(true);
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        b.setUserAuthenticationParameters(30, KeyProperties.AUTH_BIOMETRIC_STRONG
+                                | KeyProperties.AUTH_DEVICE_CREDENTIAL);
+                    } else {
+                        b.setUserAuthenticationValidityDurationSeconds(30);
+                    }
+                }
+                g.init(b.build());
                 return g.generateKey();
             } catch (Exception e) {
                 // No StrongBox after all: the TEE keystore.

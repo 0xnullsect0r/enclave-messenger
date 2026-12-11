@@ -726,6 +726,7 @@ pub fn apply(ui: &AppWindow, s: &Snapshot, ledger: &Arc<Mutex<Ledger>>) {
     ui.set_phone(cfg!(not(desktop)));
     ui.set_biometric(s.biometric.clone().into());
     ui.set_biometric_on(s.biometric_on);
+    ui.set_pin_length(i32::from(s.pin_length));
     if ui.get_screen_security() != s.screen_security {
         ui.set_screen_security(s.screen_security);
         apply_screen_security(ui);

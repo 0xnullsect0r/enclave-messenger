@@ -109,9 +109,17 @@ msgstr "[1 wéék··]"
 msgid "15 minutes"
 msgstr "[15 míñútés····]"
 
+#: ui/controls.slint
+msgid "4 digits"
+msgstr "[4 dígíts···]"
+
 #: ui/app.slint
 msgid "5 minutes"
 msgstr "[5 míñútés···]"
+
+#: ui/controls.slint
+msgid "6 digits"
+msgstr "[6 dígíts···]"
 
 #: enclave-vault/src/engine.rs
 msgid "A PIN needs at least {} digits."
@@ -200,6 +208,10 @@ msgstr "[Á stórý ñééds á píçtúré ór á féw wórds (át móst 700 b�
 #: ui/app.slint
 msgid "A username server showed people different lists"
 msgstr "[Á úsérñámé sérvér shówéd péóplé dífféréñt lísts··················]"
+
+#: ui/app.slint
+msgid "A {}-digit PIN protects Enclave on this device. It's asked for when Enclave starts or locks, unless biometrics open it."
+msgstr "[Á {}-dígít PÍÑ prótéçts Éñçlávé óñ thís dévíçé. Ít's áskéd fór whéñ Éñçlávé stárts ór lóçks, úñléss bíómétríçs ópéñ ít.··············································]"
 
 #: ui/app.slint
 msgid "About Enclave"
@@ -304,6 +316,14 @@ msgstr "[Álsó hídés whéñ ýóú'ré úsíñg Éñçlávé, bút óñlý wh
 #: ui/app.slint
 msgid "Also hides when you're using Enclave. Uses about 1.1 GB a day. Large files send slowly."
 msgstr "[Álsó hídés whéñ ýóú'ré úsíñg Éñçlávé. Úsés ábóút 1.1 GB á dáý. Lárgé fílés séñd slówlý.··································]"
+
+#: enclave-vault/src/lock.rs
+msgid "An Enclave PIN has 4 or 6 digits."
+msgstr "[Áñ Éñçlávé PÍÑ hás 4 ór 6 dígíts.·············]"
+
+#: enclave-vault/src/lock.rs
+msgid "An Enclave PIN is digits only."
+msgstr "[Áñ Éñçlávé PÍÑ ís dígíts óñlý.············]"
 
 #: ui/app.slint
 msgid "An admin needs to let you in. You'll see the group here when they do."
@@ -465,6 +485,10 @@ msgstr "[Báçkúps áré mádé óñ thé dévíçé thát hólds ýóúr réç
 msgid "Before it is installed, the download is checked against the release its maintainers signed and the public log."
 msgstr "[Béfóré ít ís íñstálléd, thé dówñlóád ís çhéçkéd ágáíñst thé réléásé íts máíñtáíñérs sígñéd áñd thé públíç lóg.············································]"
 
+#: enclave-vault/src/engine.rs
+msgid "Biometric unlock needs setting up again. Enter your PIN, then turn it on in Settings."
+msgstr "[Bíómétríç úñlóçk ñééds séttíñg úp ágáíñ. Éñtér ýóúr PÍÑ, théñ túrñ ít óñ íñ Séttíñgs.··································]"
+
 #: ui/app.slint
 msgid "Block"
 msgstr "[Blóçk··]"
@@ -608,6 +632,10 @@ msgstr "[Çháñgé mý wórds······]"
 #: ui/app.slint
 msgid "Change photo"
 msgstr "[Çháñgé phótó····]"
+
+#: ui/app.slint
+msgid "Change your Enclave PIN"
+msgstr "[Çháñgé ýóúr Éñçlávé PÍÑ·········]"
 
 #: ui/app.slint
 msgid "Change your recovery words"
@@ -762,6 +790,10 @@ msgid "Choose 3 to 5 people you trust and can meet. Each gets a share by message
 msgstr "[Çhóósé 3 tó 5 péóplé ýóú trúst áñd çáñ méét. Éáçh géts á sháré bý mésságé, áñd çáñ óñlý gívé ít báçk tó ýóú íñ pérsóñ.···············································]"
 
 #: ui/app.slint
+msgid "Choose a PIN"
+msgstr "[Çhóósé á PÍÑ····]"
+
+#: ui/app.slint
 msgid "Choose a backup file to check"
 msgstr "[Çhóósé á báçkúp fílé tó çhéçk···········]"
 
@@ -776,10 +808,6 @@ msgstr "[Çhóósé á fílé tó séñd········]"
 #: ui/app.slint
 msgid "Choose a new username"
 msgstr "[Çhóósé á ñéw úsérñámé········]"
-
-#: ui/app.slint
-msgid "Choose a passphrase"
-msgstr "[Çhóósé á pássphrásé·······]"
 
 #: ui/app.slint
 msgid "Choose a photo"
@@ -801,9 +829,21 @@ msgstr "[Çhóósé á vídéó fílé tó séñd··········]"
 msgid "Choose a video to send"
 msgstr "[Çhóósé á vídéó tó séñd········]"
 
+#: ui/controls.slint
+msgid "Choose a {}-digit PIN."
+msgstr "[Çhóósé á ···{}-dígít PÍÑ.····]"
+
 #: ui/app.slint
 msgid "Choose again"
 msgstr "[Çhóósé ágáíñ····]"
+
+#: ui/app.slint
+msgid "Choose an Enclave PIN"
+msgstr "[Çhóósé áñ Éñçlávé PÍÑ········]"
+
+#: ui/app.slint
+msgid "Choose an Enclave PIN: this computer has no keyring, so Enclave's keys are kept in files, and the PIN protects them."
+msgstr "[Çhóósé áñ Éñçlávé PÍÑ: thís çómpútér hás ñó kéýríñg, só Éñçlávé's kéýs áré képt íñ fílés, áñd thé PÍÑ prótéçts thém.··············································]"
 
 #: ui/app.slint
 msgid "Choose another server"
@@ -994,16 +1034,16 @@ msgid "Couldn't cancel your invite links. Check your connection and try again."
 msgstr "[Çóúldñ't çáñçél ýóúr íñvíté líñks. Çhéçk ýóúr çóññéçtíóñ áñd trý ágáíñ.····························]"
 
 #: enclave-vault/src/engine.rs
+msgid "Couldn't change the PIN: {}"
+msgstr "[Çóúldñ't çháñgé thé PÍÑ: ··········{}]"
+
+#: enclave-vault/src/engine.rs
 msgid "Couldn't change the folder."
 msgstr "[Çóúldñ't çháñgé thé fóldér.··········]"
 
 #: enclave-vault/src/engine.rs
 msgid "Couldn't change the mode. Check your connection."
 msgstr "[Çóúldñ't çháñgé thé módé. Çhéçk ýóúr çóññéçtíóñ.···················]"
-
-#: enclave-vault/src/engine.rs
-msgid "Couldn't change the passphrase: {}"
-msgstr "[Çóúldñ't çháñgé thé pássphrásé: ············{}]"
 
 #: enclave-vault/src/engine.rs
 msgid "Couldn't change the timer. Check your connection."
@@ -1354,6 +1394,10 @@ msgid "Couldn't transcribe that voice note."
 msgstr "[Çóúldñ't tráñsçríbé thát vóíçé ñóté.··············]"
 
 #: enclave-vault/src/engine.rs
+msgid "Couldn't turn on biometric unlock. Enter your PIN again (lock and unlock), then try once more."
+msgstr "[Çóúldñ't túrñ óñ bíómétríç úñlóçk. Éñtér ýóúr PÍÑ ágáíñ (lóçk áñd úñlóçk), théñ trý óñçé móré.·····································]"
+
+#: enclave-vault/src/engine.rs
 msgid "Couldn't unpin that message. Check your connection."
 msgstr "[Çóúldñ't úñpíñ thát mésságé. Çhéçk ýóúr çóññéçtíóñ.····················]"
 
@@ -1400,6 +1444,10 @@ msgstr "[Déçlíñíñg thé çáll…·······]"
 #: ui/app.slint
 msgid "Delete"
 msgstr "[Délété··]"
+
+#: ui/controls.slint
+msgid "Delete a digit"
+msgstr "[Délété á dígít·····]"
 
 #: ui/app.slint
 msgid "Delete for everyone"
@@ -1565,9 +1613,37 @@ msgstr "[Émérgéñçý PÍÑ sét. Éñtéríñg ít whéré Éñçlávé ásk
 msgid "Enclave"
 msgstr "[Éñçlávé··]"
 
+#: ui/app.slint ui/controls.slint
+msgid "Enclave PIN"
+msgstr "[Éñçlávé PÍÑ····]"
+
 #: ui/app.slint
-msgid "Enclave asks for it each time it starts on this device."
-msgstr "[Éñçlávé ásks fór ít éáçh tímé ít stárts óñ thís dévíçé.······················]"
+msgid "Enclave PIN (optional): asked for when Enclave starts, unless your fingerprint or face opens it."
+msgstr "[Éñçlávé PÍÑ (óptíóñál): áskéd fór whéñ Éñçlávé stárts, úñléss ýóúr fíñgérpríñt ór fáçé ópéñs ít.······································]"
+
+#: ui/app.slint
+msgid "Enclave PIN chosen ({} digits)."
+msgstr "[Éñçlávé PÍÑ çhóséñ (········{} dígíts).···]"
+
+#: enclave-vault/src/engine.rs
+msgid "Enclave PIN removed. Anyone using this device can open Enclave."
+msgstr "[Éñçlávé PÍÑ rémóvéd. Áñýóñé úsíñg thís dévíçé çáñ ópéñ Éñçlávé.·························]"
+
+#: enclave-vault/src/engine.rs
+msgid "Enclave PIN set. If you had an emergency PIN, set it again with {} digits."
+msgstr "[Éñçlávé PÍÑ sét. Íf ýóú hád áñ émérgéñçý PÍÑ, sét ít ágáíñ wíth ·························{} dígíts.···]"
+
+#: enclave-vault/src/engine.rs
+msgid "Enclave PIN set. Turn on biometric unlock again in Settings."
+msgstr "[Éñçlávé PÍÑ sét. Túrñ óñ bíómétríç úñlóçk ágáíñ íñ Séttíñgs.························]"
+
+#: enclave-vault/src/engine.rs
+msgid "Enclave PIN set. You'll enter it when Enclave starts."
+msgstr "[Éñçlávé PÍÑ sét. Ýóú'll éñtér ít whéñ Éñçlávé stárts.·····················]"
+
+#: ui/app.slint
+msgid "Enclave asks for it when it starts or locks. After five wrong tries, each next one waits longer, up to an hour. If you forget it, your recovery words bring your account back."
+msgstr "[Éñçlávé ásks fór ít whéñ ít stárts ór lóçks. Áftér fívé wróñg tríés, éáçh ñéxt óñé wáíts lóñgér, úp tó áñ hóúr. Íf ýóú fórgét ít, ýóúr réçóvérý wórds bríñg ýóúr áççóúñt báçk.·····································································]"
 
 #: ui/app.slint
 msgid "Enclave asks for your PIN before removing a device, changing your recovery words or deleting your account."
@@ -1681,6 +1757,10 @@ msgstr "[Éñçlávé úpdátés thróúgh Fláthúb: ópéñ ýóúr sóftwár�
 msgid "Enclave {} is available"
 msgstr "[Éñçlávé ···{} ís áváíláblé·····]"
 
+#: enclave-vault/src/engine.rs
+msgid "Enclave's keys are in files on this computer, so it can't keep your PIN for biometric unlock."
+msgstr "[Éñçlávé's kéýs áré íñ fílés óñ thís çómpútér, só ít çáñ't kéép ýóúr PÍÑ fór bíómétríç úñlóçk.·····································]"
+
 #: enclave-app/src/vault.rs
 msgid "Enclave's vault stopped ({}). Restart Enclave."
 msgstr "[Éñçlávé's váúlt stóppéd (··········{}). Réstárt Éñçlávé.·······]"
@@ -1697,6 +1777,14 @@ msgstr "[Éñglísh··]"
 msgid "Enter my own"
 msgstr "[Éñtér mý ówñ····]"
 
+#: ui/controls.slint
+msgid "Enter the same PIN again."
+msgstr "[Éñtér thé sámé PÍÑ ágáíñ.··········]"
+
+#: ui/app.slint
+msgid "Enter your Enclave PIN."
+msgstr "[Éñtér ýóúr Éñçlávé PÍÑ.·········]"
+
 #: enclave-vault/src/engine.rs
 msgid "Enter your PIN on the recovery words sheet first."
 msgstr "[Éñtér ýóúr PÍÑ óñ thé réçóvérý wórds shéét fírst.···················]"
@@ -1708,6 +1796,10 @@ msgstr "[Éñtér ýóúr PÍÑ tó çháñgé ýóúr réçóvérý wórds.··
 #: enclave-vault/src/engine.rs
 msgid "Enter your PIN to delete your account."
 msgstr "[Éñtér ýóúr PÍÑ tó délété ýóúr áççóúñt.···············]"
+
+#: ui/app.slint
+msgid "Enter your PIN to open Enclave."
+msgstr "[Éñtér ýóúr PÍÑ tó ópéñ Éñçlávé.············]"
 
 #: enclave-vault/src/engine.rs
 msgid "Enter your PIN to remove a device."
@@ -2506,8 +2598,8 @@ msgid "Name it (optional)"
 msgstr "[Ñámé ít (óptíóñál)·······]"
 
 #: ui/app.slint
-msgid "Needed: this device has no keyring, so Enclave's keys are kept in files, and the passphrase protects them."
-msgstr "[Ñéédéd: thís dévíçé hás ñó kéýríñg, só Éñçlávé's kéýs áré képt íñ fílés, áñd thé pássphrásé prótéçts thém.··········································]"
+msgid "Needed: this device has no keyring, so Enclave's keys are kept in files, and the PIN protects them."
+msgstr "[Ñéédéd: thís dévíçé hás ñó kéýríñg, só Éñçlávé's kéýs áré képt íñ fílés, áñd thé PÍÑ prótéçts thém.·······································]"
 
 #: ui/app.slint
 msgid "Never"
@@ -2540,10 +2632,6 @@ msgstr "[Ñéw mésságés áré çóúñtéd qúíétlý áñd dóñ't bríñg 
 #: ui/app.slint
 msgid "New messages in this conversation disappear from both phones this long after they're read. Anyone can still take a screenshot."
 msgstr "[Ñéw mésságés íñ thís çóñvérsátíóñ dísáppéár fróm bóth phóñés thís lóñg áftér théý'ré réád. Áñýóñé çáñ stíll táké á sçrééñshót.··················································]"
-
-#: ui/app.slint
-msgid "New passphrase"
-msgstr "[Ñéw pássphrásé·····]"
 
 #: ui/app.slint
 msgid "Next: {}"
@@ -2605,6 +2693,10 @@ msgstr "[Ñó stíçkér páçks ýét. Máké óñé fróm ýóúr ówñ píçt
 msgid "Nobody can prove to others who wrote these messages."
 msgstr "[Ñóbódý çáñ próvé tó óthérs whó wróté thésé mésságés.····················]"
 
+#: ui/app.slint
+msgid "Nobody can reset it; if you forget it, your recovery words bring your account back."
+msgstr "[Ñóbódý çáñ rését ít; íf ýóú fórgét ít, ýóúr réçóvérý wórds bríñg ýóúr áççóúñt báçk.·································]"
+
 #: enclave-vault/src/engine.rs
 msgid "Nobody has that username. Check the spelling, or ask them for their invite link."
 msgstr "[Ñóbódý hás thát úsérñámé. Çhéçk thé spéllíñg, ór ásk thém fór théír íñvíté líñk.································]"
@@ -2626,8 +2718,8 @@ msgid "Not now"
 msgstr "[Ñót ñów··]"
 
 #: enclave-vault/src/engine.rs
-msgid "Not unlocked. Type your PIN instead."
-msgstr "[Ñót úñlóçkéd. Týpé ýóúr PÍÑ íñstéád.··············]"
+msgid "Not unlocked. Enter your PIN instead."
+msgstr "[Ñót úñlóçkéd. Éñtér ýóúr PÍÑ íñstéád.··············]"
 
 #: enclave-vault/src/engine.rs
 msgid "Note to self"
@@ -2652,6 +2744,10 @@ msgstr "[Ñótífíçátíóñs óñ ýóúr phóñé shów whó wróté áñd t
 #: ui/app.slint
 msgid "Notifications say \"New message\" only. Turn previews on to see who wrote and the start of the message, readable only by your devices."
 msgstr "[Ñótífíçátíóñs sáý \"Ñéw mésságé\" óñlý. Túrñ prévíéws óñ tó séé whó wróté áñd thé stárt óf thé mésságé, réádáblé óñlý bý ýóúr dévíçés.····················································]"
+
+#: ui/controls.slint
+msgid "OK"
+msgstr "[ÓK]"
 
 #: ui/app.slint
 msgid "Off"
@@ -2870,6 +2966,10 @@ msgid "Opening…"
 msgstr "[Ópéñíñg…···]"
 
 #: ui/app.slint
+msgid "Opens Enclave without the PIN. The PIN stays the backup; removing a device, new recovery words and deleting your account still ask for your recovery words or PIN."
+msgstr "[Ópéñs Éñçlávé wíthóút thé PÍÑ. Thé PÍÑ stáýs thé báçkúp; rémóvíñg á dévíçé, ñéw réçóvérý wórds áñd délétíñg ýóúr áççóúñt stíll ásk fór ýóúr réçóvérý wórds ór PÍÑ.································································]"
+
+#: ui/app.slint
 msgid "Opens the screen lock only. Removing a device, new recovery words and deleting your account still need your PIN."
 msgstr "[Ópéñs thé sçrééñ lóçk óñlý. Rémóvíñg á dévíçé, ñéw réçóvérý wórds áñd délétíñg ýóúr áççóúñt stíll ñééd ýóúr PÍÑ.············································]"
 
@@ -2890,12 +2990,12 @@ msgid "Option 4 (optional)"
 msgstr "[Óptíóñ 4 (óptíóñál)·······]"
 
 #: ui/app.slint
-msgid "Optional. A username is public, like an email address: anyone who knows it can send you a message request."
-msgstr "[Óptíóñál. Á úsérñámé ís públíç, líké áñ émáíl áddréss: áñýóñé whó kñóws ít çáñ séñd ýóú á mésságé réqúést.··········································]"
+msgid "Optional. A 4- or 6-digit PIN that Enclave asks for when it starts or locks."
+msgstr "[Óptíóñál. Á 4- ór 6-dígít PÍÑ thát Éñçlávé ásks fór whéñ ít stárts ór lóçks.······························]"
 
 #: ui/app.slint
-msgid "Optional. Enclave would ask for it each time it starts on this device."
-msgstr "[Óptíóñál. Éñçlávé wóúld ásk fór ít éáçh tímé ít stárts óñ thís dévíçé.····························]"
+msgid "Optional. A username is public, like an email address: anyone who knows it can send you a message request."
+msgstr "[Óptíóñál. Á úsérñámé ís públíç, líké áñ émáíl áddréss: áñýóñé whó kñóws ít çáñ séñd ýóú á mésságé réqúést.··········································]"
 
 #: ui/app.slint
 msgid "Or get your friends' shares: meet each of them, let them scan the code below, and scan the code they show you back, one in each box."
@@ -2932,22 +3032,6 @@ msgstr "[Párt óf ···{}'s réçóvérý····]"
 #: ui/app.slint
 msgid "Passphrase"
 msgstr "[Pássphrásé····]"
-
-#: ui/app.slint
-msgid "Passphrase for this device"
-msgstr "[Pássphrásé fór thís dévíçé··········]"
-
-#: ui/app.slint
-msgid "Passphrase for this device (optional)"
-msgstr "[Pássphrásé fór thís dévíçé (óptíóñál)··············]"
-
-#: enclave-vault/src/engine.rs
-msgid "Passphrase removed. Anyone using this device can open Enclave."
-msgstr "[Pássphrásé rémóvéd. Áñýóñé úsíñg thís dévíçé çáñ ópéñ Éñçlávé.························]"
-
-#: enclave-vault/src/engine.rs
-msgid "Passphrase set. You'll type it each time Enclave starts."
-msgstr "[Pássphrásé sét. Ýóú'll týpé ít éáçh tímé Éñçlávé stárts.······················]"
 
 #: ui/app.slint
 msgid "Paste the invite link they sent you, or type their username."
@@ -3210,12 +3294,12 @@ msgid "Remove"
 msgstr "[Rémóvé··]"
 
 #: ui/app.slint
-msgid "Remove device"
-msgstr "[Rémóvé dévíçé·····]"
+msgid "Remove PIN"
+msgstr "[Rémóvé PÍÑ····]"
 
 #: ui/app.slint
-msgid "Remove passphrase"
-msgstr "[Rémóvé pássphrásé······]"
+msgid "Remove device"
+msgstr "[Rémóvé dévíçé·····]"
 
 #: ui/app.slint
 msgid "Remove photo"
@@ -3698,6 +3782,10 @@ msgid "Set PIN"
 msgstr "[Sét PÍÑ··]"
 
 #: ui/app.slint
+msgid "Set a PIN"
+msgstr "[Sét á PÍÑ···]"
+
+#: ui/app.slint
 msgid "Set a PIN, and Enclave asks for it before removing a device, changing your recovery words or deleting your account. Someone who picks up your unlocked phone can't do those."
 msgstr "[Sét á PÍÑ, áñd Éñçlávé ásks fór ít béfóré rémóvíñg á dévíçé, çháñgíñg ýóúr réçóvérý wórds ór délétíñg ýóúr áççóúñt. Sóméóñé whó píçks úp ýóúr úñlóçkéd phóñé çáñ't dó thósé.····································································]"
 
@@ -3889,6 +3977,10 @@ msgstr "[Spám·]"
 msgid "Standard"
 msgstr "[Stáñdárd···]"
 
+#: ui/controls.slint
+msgid "Start over"
+msgstr "[Stárt óvér····]"
+
 #: ui/app.slint
 msgid "Start your first conversation"
 msgstr "[Stárt ýóúr fírst çóñvérsátíóñ···········]"
@@ -3988,6 +4080,14 @@ msgstr "[Stóríñg ýóúr éñçrýptéd váúlt kéý…··········�
 #: ui/app.slint
 msgid "Straight to each server's own address, no Tor. The server learns the address you're sending from, and so does your network. Messages stay sealed and unreadable either way."
 msgstr "[Stráíght tó éáçh sérvér's ówñ áddréss, ñó Tór. Thé sérvér léárñs thé áddréss ýóú'ré séñdíñg fróm, áñd só dóés ýóúr ñétwórk. Mésságés stáý séáléd áñd úñréádáblé éíthér wáý.····································································]"
+
+#: ui/app.slint
+msgid "Switch to a PIN"
+msgstr "[Swítçh tó á PÍÑ······]"
+
+#: ui/app.slint
+msgid "Switch to an Enclave PIN"
+msgstr "[Swítçh tó áñ Éñçlávé PÍÑ·········]"
 
 #: ui/app.slint
 msgid "Take back your reaction"
@@ -4334,16 +4434,12 @@ msgid "This computer has no Touch ID or Windows Hello set up."
 msgstr "[Thís çómpútér hás ñó Tóúçh ÍD ór Wíñdóws Hélló sét úp.·····················]"
 
 #: ui/app.slint
-msgid "This computer has no keyring for Enclave's keys, so they are kept in files. A passphrase protects them if someone copies those files. You'll type it each time Enclave starts; if you forget it, your recovery words bring your account back."
-msgstr "[Thís çómpútér hás ñó kéýríñg fór Éñçlávé's kéýs, só théý áré képt íñ fílés. Á pássphrásé prótéçts thém íf sóméóñé çópíés thósé fílés. Ýóú'll týpé ít éáçh tímé Éñçlávé stárts; íf ýóú fórgét ít, ýóúr réçóvérý wórds bríñg ýóúr áççóúñt báçk.······························································································]"
-
-#: ui/app.slint
-msgid "This computer has no keyring for Enclave's keys, so they are kept in files. Choose a passphrase: it protects them if someone copies those files."
-msgstr "[Thís çómpútér hás ñó kéýríñg fór Éñçlávé's kéýs, só théý áré képt íñ fílés. Çhóósé á pássphrásé: ít prótéçts thém íf sóméóñé çópíés thósé fílés.·························································]"
+msgid "This computer has no keyring for Enclave's keys, so they are kept in files. An Enclave PIN protects them if someone copies those files. You'll enter it each time Enclave starts; if you forget it, your recovery words bring your account back."
+msgstr "[Thís çómpútér hás ñó kéýríñg fór Éñçlávé's kéýs, só théý áré képt íñ fílés. Áñ Éñçlávé PÍÑ prótéçts thém íf sóméóñé çópíés thósé fílés. Ýóú'll éñtér ít éáçh tímé Éñçlávé stárts; íf ýóú fórgét ít, ýóúr réçóvérý wórds bríñg ýóúr áççóúñt báçk.································································································]"
 
 #: enclave-vault/src/engine.rs
-msgid "This computer keeps Enclave's keys in files, so the passphrase can't be removed."
-msgstr "[Thís çómpútér kééps Éñçlávé's kéýs íñ fílés, só thé pássphrásé çáñ't bé rémóvéd.································]"
+msgid "This computer keeps Enclave's keys in files, so the Enclave PIN can't be removed."
+msgstr "[Thís çómpútér kééps Éñçlávé's kéýs íñ fílés, só thé Éñçlávé PÍÑ çáñ't bé rémóvéd.································]"
 
 #: ui/app.slint
 msgid "This conversation"
@@ -4428,6 +4524,10 @@ msgstr "[Thís vérsíóñ hás á séríóús próblém fíxéd íñ á ñéwé
 #: ui/app.slint
 msgid "This version of Windows can't hide Enclave from screen capture. Windows 10 version 2004 or later can."
 msgstr "[Thís vérsíóñ óf Wíñdóws çáñ't hídé Éñçlávé fróm sçrééñ çáptúré. Wíñdóws 10 vérsíóñ 2004 ór látér çáñ.········································]"
+
+#: ui/controls.slint
+msgid "Those didn't match. Choose your PIN again."
+msgstr "[Thósé dídñ't mátçh. Çhóósé ýóúr PÍÑ ágáíñ.················]"
 
 #: enclave-vault/src/engine.rs
 msgid "Those shares don't fit together, or there aren't enough of them. Check each one, or ask one more friend."
@@ -4573,6 +4673,10 @@ msgstr "[Túrñ óff···]"
 msgid "Turn off the PIN"
 msgstr "[Túrñ óff thé PÍÑ······]"
 
+#: enclave-vault/src/engine.rs
+msgid "Turn on biometric unlock"
+msgstr "[Túrñ óñ bíómétríç úñlóçk·········]"
+
 #: enclave-vault/src/engine/transcribing.rs
 msgid "Turn on transcription in Settings first."
 msgstr "[Túrñ óñ tráñsçríptíóñ íñ Séttíñgs fírst.················]"
@@ -4596,10 +4700,6 @@ msgstr "[Týpé délété tó çóñfírm········]"
 #: ui/app.slint
 msgid "Type or paste the coordinates. Enclave doesn't look anything up and shows no map, so nobody else learns the place."
 msgstr "[Týpé ór pásté thé çóórdíñátés. Éñçlávé dóésñ't lóók áñýthíñg úp áñd shóws ñó máp, só ñóbódý élsé léárñs thé pláçé.·············································]"
-
-#: ui/app.slint
-msgid "Type your PIN to open Enclave."
-msgstr "[Týpé ýóúr PÍÑ tó ópéñ Éñçlávé.············]"
 
 #: ui/app.slint
 msgid "Type your passphrase to open your messages on this computer."
@@ -4697,6 +4797,14 @@ msgstr "[Úsé Góóglé's púsh······]"
 msgid "Use UnifiedPush"
 msgstr "[Úsé ÚñífíédPúsh······]"
 
+#: ui/controls.slint
+msgid "Use a 4-digit PIN"
+msgstr "[Úsé á 4-dígít PÍÑ······]"
+
+#: ui/controls.slint
+msgid "Use a 6-digit PIN"
+msgstr "[Úsé á 6-dígít PÍÑ······]"
+
 #: ui/app.slint
 msgid "Use a bridge"
 msgstr "[Úsé á brídgé····]"
@@ -4724,6 +4832,10 @@ msgstr "[Úsé thís sérvér······]"
 #: ui/app.slint
 msgid "Use where the phone is, or type the coordinates. Enclave doesn't look anything up and shows no map, so nobody else learns the place."
 msgstr "[Úsé whéré thé phóñé ís, ór týpé thé çóórdíñátés. Éñçlávé dóésñ't lóók áñýthíñg úp áñd shóws ñó máp, só ñóbódý élsé léárñs thé pláçé.····················································]"
+
+#: ui/app.slint
+msgid "Use your {} or enter your Enclave PIN."
+msgstr "[Úsé ýóúr ···{} ór éñtér ýóúr Éñçlávé PÍÑ.··········]"
 
 #: ui/app.slint
 msgid "Use your {} or your phone's screen lock to open Enclave."
@@ -5014,12 +5126,12 @@ msgid "You started a video call"
 msgstr "[Ýóú stártéd á vídéó çáll·········]"
 
 #: ui/app.slint
-msgid "You'll stop getting its messages. Someone would have to add you again."
-msgstr "[Ýóú'll stóp géttíñg íts mésságés. Sóméóñé wóúld hávé tó ádd ýóú ágáíñ.····························]"
+msgid "You still use a passphrase from an earlier version. Switch to a 4- or 6-digit Enclave PIN: it's quicker to enter, and wrong tries are slowed down."
+msgstr "[Ýóú stíll úsé á pássphrásé fróm áñ éárlíér vérsíóñ. Swítçh tó á 4- ór 6-dígít Éñçlávé PÍÑ: ít's qúíçkér tó éñtér, áñd wróñg tríés áré slówéd dówñ.··························································]"
 
 #: ui/app.slint
-msgid "You'll type it each time Enclave starts. Nobody can reset it; if you forget it, your recovery words bring your account back."
-msgstr "[Ýóú'll týpé ít éáçh tímé Éñçlávé stárts. Ñóbódý çáñ rését ít; íf ýóú fórgét ít, ýóúr réçóvérý wórds bríñg ýóúr áççóúñt báçk.·················································]"
+msgid "You'll stop getting its messages. Someone would have to add you again."
+msgstr "[Ýóú'll stóp géttíñg íts mésságés. Sóméóñé wóúld hávé tó ádd ýóú ágáíñ.····························]"
 
 #: enclave-vault/src/engine/call_links.rs enclave-vault/src/engine/calling.rs enclave-vault/src/engine/group_calling.rs
 msgid "You're already in a call."
@@ -5092,6 +5204,10 @@ msgstr "[Ýóúr dévíçés····]"
 #: ui/app.slint
 msgid "Your edit replaces the text for everyone and shows as edited. Their app may keep the original."
 msgstr "[Ýóúr édít répláçés thé téxt fór évérýóñé áñd shóws ás édítéd. Théír ápp máý kéép thé órígíñál.·····································]"
+
+#: enclave-vault/src/engine.rs
+msgid "Your emergency PIN needs {} digits, like your Enclave PIN, so it can be entered in its place."
+msgstr "[Ýóúr émérgéñçý PÍÑ ñééds ··········{} dígíts, líké ýóúr Éñçlávé PÍÑ, só ít çáñ bé éñtéréd íñ íts pláçé.··························]"
 
 #: ui/app.slint
 msgid "Your in-person code"
@@ -5408,6 +5524,10 @@ msgstr "[{}, rúñ bý ···{}]"
 #: ui/app.slint
 msgid "{}: {} of {}"
 msgstr "[{}: {} óf ·{}]"
+
+#: ui/controls.slint
+msgid "{}: {} of {} digits"
+msgstr "[{}: {} óf ·{} dígíts··]"
 
 #: ui/app.slint
 msgid "Čeština"

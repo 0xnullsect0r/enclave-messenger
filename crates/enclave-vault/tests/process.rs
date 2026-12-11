@@ -281,8 +281,10 @@ async fn start_vault(
 
 /// A profile on disk against a TCP server, with the vault confined to its
 /// profile directory: creating the account (database, keystore) still works,
-/// and a passphrase locks it: "Lock now", a wrong passphrase, the right one,
-/// and a restarted vault that starts locked.
+/// and an Enclave PIN locks it: "Lock now", a wrong PIN, the right one, a
+/// restarted vault that starts locked and asks for 6 digits, a PIN that
+/// isn't 4 or 6 digits refused, a change to 4 digits, and wrong tries that
+/// a restart doesn't forget.
 #[tokio::test(flavor = "multi_thread")]
 async fn sandboxed_vault_keeps_its_profile() {
     let addr = dev_server().await;
@@ -292,24 +294,22 @@ async fn sandboxed_vault_keeps_its_profile() {
     let profile = dir.join("profile");
     let (child, mut rd, mut wr) = start_vault(&dir, addr, &profile, "v1.sock").await;
     let send = |c: Cmd| c.encode();
-    frame::write_frame(
-        &mut wr,
-        &send(Cmd::Create("Robin".into(), "correct horse".into())),
-    )
-    .await
-    .unwrap();
+    frame::write_frame(&mut wr, &send(Cmd::Create("Robin".into(), "246810".into())))
+        .await
+        .unwrap();
     let s = next_snapshot(&mut rd, |s| s.my_name == "Robin").await;
     assert!(s.my_link.starts_with("enclave:") && s.can_lock);
+    assert_eq!(s.pin_length, 6, "the window asks for 6 digits");
     assert!(profile.join("profile.redb").exists());
 
     frame::write_frame(&mut wr, &send(Cmd::Lock)).await.unwrap();
     let s = next_snapshot(&mut rd, |s| s.locked).await;
     assert!(s.my_name.is_empty(), "nothing shown while locked");
-    frame::write_frame(&mut wr, &send(Cmd::Unlock("wrong".into())))
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("135790".into())))
         .await
         .unwrap();
     next_snapshot(&mut rd, |s| s.locked && !s.unlock_error.is_empty()).await;
-    frame::write_frame(&mut wr, &send(Cmd::Unlock("correct horse".into())))
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("246810".into())))
         .await
         .unwrap();
     next_snapshot(&mut rd, |s| !s.locked && s.my_name == "Robin").await;
@@ -342,28 +342,72 @@ async fn sandboxed_vault_keeps_its_profile() {
     frame::write_frame(&mut wr, &send(Cmd::Select(String::new())))
         .await
         .unwrap();
-    next_snapshot(&mut rd, |s| s.locked).await;
-    frame::write_frame(&mut wr, &send(Cmd::Unlock("correct horse".into())))
+    let s = next_snapshot(&mut rd, |s| s.locked).await;
+    assert_eq!(s.pin_length, 6, "known before the profile opens (lock.bin)");
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("246810".into())))
         .await
         .unwrap();
     next_snapshot(&mut rd, |s| !s.locked && s.my_name == "Robin").await;
-    // Change it: the old one stops working after a restart, the new one opens.
-    frame::write_frame(&mut wr, &send(Cmd::SetPassphrase("battery staple".into())))
+    // Not a PIN: refused.
+    for bad in ["battery staple", "12345"] {
+        frame::write_frame(&mut wr, &send(Cmd::SetPassphrase(bad.into())))
+            .await
+            .unwrap();
+        next_snapshot(&mut rd, |s| {
+            s.status.contains("4 or 6") || s.status.contains("digits only")
+        })
+        .await;
+    }
+    // Change it to 4 digits: the old one stops working after a restart,
+    // the new one opens.
+    frame::write_frame(&mut wr, &send(Cmd::SetPassphrase("1357".into())))
         .await
         .unwrap();
-    next_snapshot(&mut rd, |s| s.status.starts_with("Passphrase set")).await;
+    let s = next_snapshot(&mut rd, |s| s.status.starts_with("Enclave PIN set")).await;
+    assert_eq!(s.pin_length, 4);
     drop(rd);
     drop(wr);
     let _ = tokio::task::spawn_blocking(move || child.wait_with_output()).await;
     let (child, mut rd, mut wr) = start_vault(&dir, addr, &profile, "v3.sock").await;
-    frame::write_frame(&mut wr, &send(Cmd::Unlock("correct horse".into())))
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("246810".into())))
         .await
         .unwrap();
     next_snapshot(&mut rd, |s| s.locked && !s.unlock_error.is_empty()).await;
-    frame::write_frame(&mut wr, &send(Cmd::Unlock("battery staple".into())))
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("1357".into())))
         .await
         .unwrap();
     next_snapshot(&mut rd, |s| !s.locked && s.my_name == "Robin").await;
+    // Five wrong tries, then a restart: the sixth still has to wait.
+    frame::write_frame(&mut wr, &send(Cmd::Lock)).await.unwrap();
+    next_snapshot(&mut rd, |s| s.locked).await;
+    for i in 0..5 {
+        frame::write_frame(&mut wr, &send(Cmd::Unlock(format!("000{i}"))))
+            .await
+            .unwrap();
+        next_snapshot(&mut rd, |s| {
+            s.locked && s.unlock_error.contains("isn't right")
+        })
+        .await;
+    }
+    // Commands go in order: this one answering means all five counted.
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("1357".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| {
+        s.locked && s.unlock_error.starts_with("Too many tries")
+    })
+    .await;
+    drop(rd);
+    drop(wr);
+    let _ = tokio::task::spawn_blocking(move || child.wait_with_output()).await;
+    let (child, mut rd, mut wr) = start_vault(&dir, addr, &profile, "v4.sock").await;
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("1357".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| {
+        s.locked && s.unlock_error.starts_with("Too many tries")
+    })
+    .await;
     drop(rd);
     drop(wr);
     let _ = tokio::task::spawn_blocking(move || child.wait_with_output()).await;

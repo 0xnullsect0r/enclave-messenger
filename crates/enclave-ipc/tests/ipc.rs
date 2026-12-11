@@ -281,6 +281,7 @@ fn snapshot() -> Snapshot {
         screen_security: true,
         biometric: "Touch ID".into(),
         biometric_on: true,
+        pin_length: 6,
     }
 }
 

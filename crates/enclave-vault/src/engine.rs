@@ -497,9 +497,11 @@ struct Engine {
     backup_check: String,
     /// The last command from the window.
     last_use: std::time::Instant,
-    /// Wrong PINs or passphrases in a row, and the earliest next try.
-    lock_tries: u32,
-    lock_wait: Option<std::time::Instant>,
+    /// The Enclave PIN while the profile is open (from setup, setting it
+    /// or unlocking), to keep it for biometric unlock when that is turned
+    /// on; dropped when the profile closes. Wrong tries are counted in
+    /// `lock.bin` ([`crate::lock::LockFile::wrong`]), across restarts.
+    pin_held: Option<zeroize::Zeroizing<String>>,
     search: String,
     username_problem: String,
     meet_code: String,
@@ -656,6 +658,13 @@ static TOR_UP_LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 static FIRST_SYNC_LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Milliseconds since the engine started.
+/// Seconds since 1970 (the lock's wait between wrong tries).
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
 fn since_start() -> u128 {
     STARTED.get().map_or(0, |t| t.elapsed().as_millis())
 }
@@ -1495,8 +1504,7 @@ pub async fn run_with(
         pin_locked: false,
         backup_check: String::new(),
         last_use: std::time::Instant::now(),
-        lock_tries: 0,
-        lock_wait: None,
+        pin_held: None,
         search: String::new(),
         username_problem: String::new(),
         meet_code: String::new(),
@@ -2371,6 +2379,13 @@ impl Engine {
                 // With an account open (a window that hadn't heard so
                 // yet), a second one would replace it.
                 if !self.has_server() || self.client.is_some() {
+                    return;
+                }
+                // A new profile's lock is an Enclave PIN (4 or 6 digits).
+                if !passphrase.is_empty()
+                    && let Some(why) = crate::lock::pin_problem(&passphrase)
+                {
+                    self.status = why.into();
                     return;
                 }
                 self.setup_name = name.trim().to_string();
@@ -3652,14 +3667,9 @@ impl Engine {
             }
             Cmd::Unlock(passphrase) => {
                 self.unlock_error.clear();
-                if let Some(until) = self.lock_wait
-                    && std::time::Instant::now() < until
-                {
-                    let secs = until
-                        .saturating_duration_since(std::time::Instant::now())
-                        .as_secs()
-                        + 1;
-                    self.unlock_error = format!("Too many tries. Try again in {secs} seconds.");
+                let left = self.lock.as_ref().map_or(0, |l| l.wait_left(unix_now()));
+                if left > 0 {
+                    self.unlock_error = format!("Too many tries. Try again in {left} seconds.");
                     return;
                 }
                 if let Some(lf) = &self.lock {
@@ -3671,8 +3681,7 @@ impl Engine {
                         crate::lock::Entered::App if self.pin_locked => {
                             self.pin_locked = false;
                             self.locked = false;
-                            self.lock_tries = 0;
-                            self.lock_wait = None;
+                            self.right_unlock();
                             return;
                         }
                         _ => {}
@@ -3684,17 +3693,15 @@ impl Engine {
                 }
                 self.busy = true;
                 self.push();
-                match Client::open(self.options(Some(&passphrase)), Arc::clone(&self.transport)) {
-                    Ok(mut c) => {
-                        self.configure(&mut c);
-                        self.client = Some(c);
-                        self.locked = false;
-                        self.passphrase_set = true;
-                        self.lock_tries = 0;
-                        self.lock_wait = None;
-                    }
+                match self.open_with(&passphrase) {
+                    Ok(()) => self.right_unlock(),
                     Err(CoreError::Store(enclave_store::StoreError::Crypto)) => {
-                        self.wrong_unlock("That passphrase doesn't open this profile.");
+                        let pin = self.lock.as_ref().is_some_and(|l| l.pin_len > 0);
+                        self.wrong_unlock(if pin {
+                            "That PIN isn't right."
+                        } else {
+                            "That passphrase doesn't open this profile."
+                        });
                     }
                     Err(err) => self.unlock_error = format!("Couldn't open your profile: {err}"),
                 }
@@ -3716,26 +3723,71 @@ impl Engine {
             // With the keys in files (no keyring here), the passphrase is
             // what protects them: it can be changed, not removed (PC-45).
             Cmd::SetPassphrase(p) if p.is_empty() && self.file_keys => {
-                self.status = "This computer keeps Enclave's keys in files, so the passphrase can't be removed.".into();
+                self.status = "This computer keeps Enclave's keys in files, so the Enclave PIN can't be removed.".into();
             }
             Cmd::SetPassphrase(p) if matches!(self.mode, Mode::Server { .. }) => {
+                // What is set now is an Enclave PIN (4 or 6 digits); a
+                // passphrase from before still opens until it is changed.
+                if !p.is_empty()
+                    && let Some(why) = crate::lock::pin_problem(&p)
+                {
+                    self.status = why.into();
+                    return;
+                }
+                if !p.is_empty()
+                    && self.lock.as_ref().map(|l| l.entered(&p))
+                        == Some(crate::lock::Entered::Emergency)
+                {
+                    self.status = "That's your emergency PIN. Choose another.".into();
+                    return;
+                }
                 self.busy = true;
                 self.push();
-                if let Some(c) = self.client.as_mut() {
-                    let new = (!p.is_empty()).then_some(p.as_bytes());
-                    match c.change_passphrase(new, PwParams::DESKTOP_DEFAULT) {
-                        Ok(()) => {
-                            self.passphrase_set = new.is_some();
-                            self.status = if new.is_some() {
-                                "Passphrase set. You'll type it each time Enclave starts.".into()
-                            } else {
-                                "Passphrase removed. Anyone using this device can open Enclave."
-                                    .into()
-                            };
-                            self.effect(Effect::PassphraseChanged);
+                let new = (!p.is_empty()).then_some(p.as_bytes());
+                let changed = self
+                    .client
+                    .as_mut()
+                    .map(|c| c.change_passphrase(new, PwParams::DESKTOP_DEFAULT));
+                match changed {
+                    Some(Ok(())) => {
+                        self.passphrase_set = new.is_some();
+                        self.pin_held = new.is_some().then(|| zeroize::Zeroizing::new(p.clone()));
+                        let bio = self.lock.as_ref().is_some_and(|l| l.biometric);
+                        let mut dropped_emergency = false;
+                        if let Some(lf) = self.lock_mut() {
+                            // An emergency PIN is entered on the PIN's dial
+                            // pad: with another length it couldn't be, so it
+                            // goes (whether there is one isn't known here).
+                            let n = p.len() as u8;
+                            if n != lf.pin_len
+                                && let Ok(mut rng) = enclave_crypto::rng::HedgedRng::new()
+                            {
+                                dropped_emergency = lf.set_emergency(None, &mut rng).is_some();
+                            }
+                            lf.pin_len = n;
+                            lf.right();
                         }
-                        Err(err) => self.status = format!("Couldn't change the passphrase: {err}"),
+                        // The PIN kept for biometric unlock is the old one:
+                        // replaced (or gone with the PIN).
+                        self.forget_pin_secret();
+                        let kept = !bio || p.is_empty() || self.keep_pin_secret().await;
+                        let _ = self.save_lock();
+                        self.status = if p.is_empty() {
+                            "Enclave PIN removed. Anyone using this device can open Enclave.".into()
+                        } else if dropped_emergency {
+                            format!(
+                                "Enclave PIN set. If you had an emergency PIN, set it again with {} digits.",
+                                p.len()
+                            )
+                        } else if !kept {
+                            "Enclave PIN set. Turn on biometric unlock again in Settings.".into()
+                        } else {
+                            "Enclave PIN set. You'll enter it when Enclave starts.".into()
+                        };
+                        self.effect(Effect::PassphraseChanged);
                     }
+                    Some(Err(err)) => self.status = format!("Couldn't change the PIN: {err}"),
+                    None => {}
                 }
                 self.busy = false;
             }
@@ -4063,10 +4115,15 @@ impl Engine {
             }
             Cmd::UnlockBiometric(window) => {
                 self.unlock_error.clear();
-                if !self.pin_locked
-                    || self.biometric_name.is_none()
-                    || !self.lock.as_ref().is_some_and(|l| l.biometric)
-                {
+                let bio = self.biometric_name.is_some()
+                    && self.lock.as_ref().is_some_and(|l| l.biometric);
+                // The profile closed behind its Enclave PIN: the PIN comes
+                // from the keystore once the person is recognised.
+                let pin_closed = self.locked
+                    && !self.pin_locked
+                    && self.client.is_none()
+                    && self.lock.as_ref().is_some_and(|l| l.pin_len > 0);
+                if !bio || !(self.pin_locked || pin_closed) {
                     return;
                 }
                 let ok = tokio::task::spawn_blocking(move || {
@@ -4074,13 +4131,35 @@ impl Engine {
                 })
                 .await
                 .unwrap_or(false);
-                if ok {
+                if !ok {
+                    self.unlock_error = "Not unlocked. Enter your PIN instead.".into();
+                } else if self.pin_locked {
                     self.pin_locked = false;
                     self.locked = false;
-                    self.lock_tries = 0;
-                    self.lock_wait = None;
+                    self.right_unlock();
                 } else {
-                    self.unlock_error = "Not unlocked. Type your PIN instead.".into();
+                    let pin = self
+                        .profile_keystore()
+                        .and_then(|k| k.load(crate::lock::PIN_SECRET).ok())
+                        .and_then(|s| crate::lock::pin_from_secret(&s));
+                    self.busy = true;
+                    self.push();
+                    match pin.map(|p| (self.open_with(&p), p)) {
+                        Some((Ok(()), _)) => self.right_unlock(),
+                        // Gone or stale (new fingerprints make Android's
+                        // key unusable; a PIN changed elsewhere): the PIN
+                        // opens it, and biometric unlock is turned on
+                        // again in Settings.
+                        _ => {
+                            self.forget_pin_secret();
+                            if let Some(lf) = self.lock_mut() {
+                                lf.biometric = false;
+                            }
+                            let _ = self.save_lock();
+                            self.unlock_error = "Biometric unlock needs setting up again. Enter your PIN, then turn it on in Settings.".into();
+                        }
+                    }
+                    self.busy = false;
                 }
             }
             Cmd::SetBiometric(on) => {
@@ -4096,6 +4175,28 @@ impl Engine {
                         "This computer has no Touch ID or Windows Hello set up."
                     }
                     .into();
+                } else if self.client.is_some()
+                    && self.passphrase_set
+                    && self.lock.as_ref().is_some_and(|l| l.pin_len > 0)
+                {
+                    // It opens the Enclave PIN's lock: the PIN goes into
+                    // the keystore (bound to a fresh biometric check on
+                    // Android). Never where the keys are files.
+                    if !on {
+                        self.forget_pin_secret();
+                    } else if self.file_keys {
+                        self.status = "Enclave's keys are in files on this computer, so it can't keep your PIN for biometric unlock.".into();
+                        return;
+                    } else if !self.keep_pin_secret().await {
+                        self.status = "Couldn't turn on biometric unlock. Enter your PIN again (lock and unlock), then try once more.".into();
+                        return;
+                    }
+                    if let Some(lf) = self.lock_mut() {
+                        lf.biometric = on;
+                    }
+                    if !self.save_lock() {
+                        self.status = "Couldn't save the lock settings.".into();
+                    }
                 } else if self.client.is_some()
                     // On a phone the fingerprint is a lock of its own;
                     // elsewhere it opens the PIN's.
@@ -4611,6 +4712,15 @@ impl Engine {
                 self.configure(&mut c);
                 self.client = Some(c);
                 self.passphrase_set = protect;
+                if protect {
+                    let n = self.setup_pass.len() as u8;
+                    self.pin_held = Some(self.setup_pass.clone());
+                    if let Some(lf) = self.lock_mut() {
+                        lf.pin_len = n;
+                        lf.right();
+                    }
+                    let _ = self.save_lock();
+                }
                 self.setup_name.clear();
                 self.setup_pass.clear();
                 if matches!(self.mode, Mode::Demo) {
@@ -5825,6 +5935,7 @@ impl Engine {
         if self.passphrase_set {
             // Dropping the client drops its keys and the open database.
             self.client = None;
+            self.pin_held = None;
         } else if self.window_lock() {
             self.pin_locked = true;
         } else {
@@ -5853,13 +5964,75 @@ impl Engine {
     }
 
     /// A wrong PIN or passphrase: after five, tries are spaced out (30 s,
-    /// doubling up to an hour).
+    /// doubling up to an hour), counted in `lock.bin` so that quitting
+    /// doesn't start them over (`docs/14-storage.md` §5).
     fn wrong_unlock(&mut self, why: &str) {
         self.unlock_error = why.into();
-        self.lock_tries += 1;
-        if self.lock_tries >= 5 {
-            let secs = (30u64 << (self.lock_tries - 5).min(7)).min(3600);
-            self.lock_wait = Some(std::time::Instant::now() + Duration::from_secs(secs));
+        if let Some(lf) = self.lock_mut() {
+            lf.wrong(unix_now());
+        }
+        let _ = self.save_lock();
+    }
+
+    /// A right PIN or passphrase: the count of wrong ones starts over.
+    fn right_unlock(&mut self) {
+        if self.lock.as_ref().is_some_and(|l| l.tries > 0) {
+            if let Some(lf) = self.lock_mut() {
+                lf.right();
+            }
+            let _ = self.save_lock();
+        }
+    }
+
+    /// Open the profile with its PIN or passphrase.
+    fn open_with(&mut self, pass: &str) -> Result<(), CoreError> {
+        let mut c = Client::open(self.options(Some(pass)), Arc::clone(&self.transport))?;
+        self.configure(&mut c);
+        self.client = Some(c);
+        self.locked = false;
+        self.passphrase_set = true;
+        let pin = self.lock.as_ref().is_some_and(|l| l.pin_len > 0);
+        self.pin_held = pin.then(|| zeroize::Zeroizing::new(pass.to_string()));
+        Ok(())
+    }
+
+    /// The profile's keystore, where it is a platform one (never files:
+    /// the PIN must not sit beside the keys it protects).
+    fn profile_keystore(&self) -> Option<Arc<dyn enclave_store::Keystore>> {
+        match &self.mode {
+            Mode::Server { profile, .. } if !self.file_keys => Some(crate::keystore::open(profile)),
+            _ => None,
+        }
+    }
+
+    /// Keep the Enclave PIN held now for biometric unlock. On Android the
+    /// keystore key is usable only just after the person is recognised,
+    /// so they are asked first.
+    async fn keep_pin_secret(&mut self) -> bool {
+        let (Some(pin), Some(ks)) = (self.pin_held.clone(), self.profile_keystore()) else {
+            return false;
+        };
+        let Some(secret) = crate::lock::pin_to_secret(&pin) else {
+            return false;
+        };
+        if cfg!(target_os = "android") {
+            let ok = tokio::task::spawn_blocking(|| {
+                enclave_platform::biometric::verify(0, "Turn on biometric unlock")
+            })
+            .await
+            .unwrap_or(false);
+            if !ok {
+                return false;
+            }
+        }
+        let _ = ks.destroy(crate::lock::PIN_SECRET);
+        ks.create(crate::lock::PIN_SECRET, &secret).is_ok()
+    }
+
+    /// Remove the PIN kept for biometric unlock.
+    fn forget_pin_secret(&self) {
+        if let Some(ks) = self.profile_keystore() {
+            let _ = ks.destroy(crate::lock::PIN_SECRET);
         }
     }
 
@@ -5911,6 +6084,19 @@ impl Engine {
             self.status = format!("A PIN needs at least {} digits.", crate::lock::MIN_PIN);
             return;
         }
+        // It is entered on the same dial pad as the Enclave PIN, which
+        // takes that many digits.
+        let pin_len = self.lock.as_ref().map_or(0, |l| l.pin_len);
+        if !pin.is_empty()
+            && self.passphrase_set
+            && pin_len > 0
+            && (pin.len() != usize::from(pin_len) || !pin.bytes().all(|b| b.is_ascii_digit()))
+        {
+            self.status = format!(
+                "Your emergency PIN needs {pin_len} digits, like your Enclave PIN, so it can be entered in its place."
+            );
+            return;
+        }
         // Entering it must never be taken for unlocking.
         if !pin.is_empty() && c.is_passphrase(pin) {
             self.status = "That's your passphrase. Choose another emergency PIN.".into();
@@ -5952,8 +6138,7 @@ impl Engine {
         self.locked = false;
         self.pin_locked = false;
         self.passphrase_set = false;
-        self.lock_tries = 0;
-        self.lock_wait = None;
+        self.pin_held = None;
         self.unlock_error.clear();
         self.status.clear();
     }
@@ -6104,10 +6289,14 @@ impl Engine {
             file_keys: self.file_keys,
             biometric: self.biometric_name.unwrap_or_default().into(),
             biometric_on: self.biometric_name.is_some()
-                && self
-                    .lock
-                    .as_ref()
-                    .is_some_and(|l| l.biometric && (l.app_set || PHONE)),
+                && self.lock.as_ref().is_some_and(|l| {
+                    l.biometric && (l.app_set || PHONE || (l.pin_len > 0 && self.passphrase_set))
+                }),
+            pin_length: self
+                .lock
+                .as_ref()
+                .filter(|_| self.passphrase_set)
+                .map_or(0, |l| l.pin_len),
             // On until turned off, and while no profile is open.
             screen_security: self
                 .client

@@ -312,6 +312,7 @@ fn fixture() -> Snapshot {
         screen_security: true,
         biometric: String::new(),
         biometric_on: false,
+        pin_length: 0,
         ..Default::default()
     }
 }
@@ -522,6 +523,34 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_unlock_error("That passphrase doesn't open this profile.".into());
         shot("25-locked-phone", phone);
         ui.set_unlock_error("".into());
+        // The Enclave PIN on its dial pad, three of six digits in.
+        apply(
+            &ui,
+            &Snapshot {
+                pin_length: 6,
+                biometric: "fingerprint".into(),
+                biometric_on: true,
+                ..Default::default()
+            },
+        );
+        ui.set_screen(Screen::Locked);
+        ui.set_passphrase_input("123".into());
+        shot("25-locked-pin-phone", phone);
+        shot("25-locked-pin", desktop);
+        ui.set_passphrase_input("".into());
+        // Choosing one.
+        apply(
+            &ui,
+            &Snapshot {
+                can_join: true,
+                ..Default::default()
+            },
+        );
+        ui.set_screen(Screen::Main);
+        ui.set_sheet(Sheet::Pin);
+        shot("25-pin-setup-phone", phone);
+        ui.set_sheet(Sheet::None);
+        apply(&ui, &Snapshot::default());
         let fresh = Snapshot {
             servers: data.servers.clone(),
             home: "a1".into(),

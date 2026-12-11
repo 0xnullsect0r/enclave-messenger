@@ -1230,6 +1230,12 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
         let _ = t.send(Cmd::SetEmergencyPin(p.to_string()));
     });
     let t = tx.clone();
+    // The dial pad's Backspace (Slint can't cut a string).
+    ui.global::<crate::PinText>().on_without_last(|s| {
+        let mut s = s.to_string();
+        s.pop();
+        s.into()
+    });
     ui.on_set_passphrase(move |p| {
         let _ = t.send(Cmd::SetPassphrase(p.to_string()));
     });

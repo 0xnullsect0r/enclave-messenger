@@ -608,8 +608,12 @@ pub struct Snapshot {
     /// What this computer's biometric unlock is called ("Touch ID",
     /// "Windows Hello"), when it has one set up; else empty.
     pub biometric: String,
-    /// It opens the app lock.
+    /// It opens the app lock, or the Enclave PIN's.
     pub biometric_on: bool,
+    /// The profile's lock is an Enclave PIN of this many digits (4 or 6):
+    /// the window asks for it on a keypad. 0: a passphrase (from before
+    /// the PIN) or none.
+    pub pin_length: u8,
 }
 
 /// UI → vault.
@@ -1546,6 +1550,7 @@ impl Snapshot {
             .bool(self.screen_security)
             .str(&self.biometric)
             .bool(self.biometric_on)
+            .u8(self.pin_length)
             .str(&self.update_release)
             .u8(self.update_required)
             .str(&self.build_check)
@@ -1901,6 +1906,7 @@ impl Snapshot {
             screen_security: r.bool()?,
             biometric: r.str()?,
             biometric_on: r.bool()?,
+            pin_length: r.u8()?,
             update_release: r.str()?,
             update_required: r.u8()?,
             build_check: r.str()?,

@@ -512,3 +512,199 @@ export global Icons {
     out property <string> mic-off: "M 12 3 A 3 3 0 0 0 9 6 V 12 A 3 3 0 0 0 15 12 V 6 A 3 3 0 0 0 12 3 Z M 5 11 A 7 7 0 0 0 19 11 M 12 18 V 21 M 4 4 L 20 20";
     out property <string> group: "M 9 11 A 3.5 3.5 0 1 0 9 4 A 3.5 3.5 0 1 0 9 11 Z M 3 20 A 6 6 0 0 1 15 20 M 16 4.5 A 3.2 3.2 0 0 1 16 10.5 M 18 14 A 5.5 5.5 0 0 1 21 20";
 }
+
+// ---------------------------------------------------------------------------
+// Dial pad (the Enclave PIN, the app and emergency PINs)
+// ---------------------------------------------------------------------------
+
+// String help the window's Rust side gives (Slint can't cut a string).
+export global PinText {
+    // `s` without its last character.
+    pure callback without-last(string) -> string;
+}
+
+component DialKey inherits Rectangle {
+    in property <string> text;
+    in property <string> label: root.text;
+    in property <bool> enabled: true;
+    in property <bool> quiet: false;
+    callback clicked();
+    width: 72px;
+    height: 72px;
+    border-radius: self.width / 2;
+    background: !root.enabled || root.quiet ? transparent
+        : touch.pressed ? Tokens.hairline : touch.has-hover ? Tokens.bubble-in : Tokens.surface;
+    border-width: root.quiet ? 0px : 1px;
+    border-color: Tokens.hairline;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        text: root.text;
+        font-size: root.quiet ? Tokens.type-body : Tokens.type-screen-title;
+        font-weight: root.quiet ? 600 : 400;
+        color: !root.enabled ? Tokens.text-muted : root.quiet ? Tokens.pine : Tokens.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A phone-style keypad: big 0–9 keys, backspace, a dot per digit. It comes
+// up instead of a text box wherever a PIN is asked for, and takes the
+// keyboard's digits, Backspace and Enter too. With `length` (4 or 6) it
+// says `done` by itself at the last digit; with 0 it takes 4 to 12 and has
+// an OK key.
+export component DialPad inherits VerticalLayout {
+    in property <int> length: 0;
+    in property <bool> enabled: true;
+    // What the dots stand for, for a screen reader ("Enclave PIN").
+    in property <string> label;
+    in-out property <string> value;
+    callback done(string);
+    spacing: Tokens.space-m;
+    alignment: center;
+
+    function limit() -> int { return root.length > 0 ? root.length : 12; }
+    function press(d: string) {
+        if !root.enabled || root.value.character-count >= root.limit() { return; }
+        root.value += d;
+        if root.length > 0 && root.value.character-count == root.length {
+            root.done(root.value);
+        }
+    }
+    function back() {
+        if root.enabled && root.value != "" { root.value = PinText.without-last(root.value); }
+    }
+    function ok() {
+        if root.enabled && root.value.character-count >= 4
+            && (root.length == 0 || root.value.character-count == root.length) {
+            root.done(root.value);
+        }
+    }
+
+    keys := FocusScope {
+        // The keyboard, on a computer: typing a PIN works as on the pad.
+        key-pressed(e) => {
+            if e.text == Key.Backspace { root.back(); return accept; }
+            if e.text == Key.Return || e.text == "\n" { root.ok(); return accept; }
+            if e.text >= "0" && e.text <= "9" && e.text.character-count == 1 { root.press(e.text); return accept; }
+            reject
+        }
+        init => { self.focus(); }
+        // The dots: filled for each digit typed, open for each still to come.
+        HorizontalLayout {
+            alignment: center;
+            spacing: Tokens.space-s;
+            height: 24px;
+            accessible-role: text;
+            accessible-label: @tr("{}: {} of {} digits", root.label, root.value.character-count, root.length > 0 ? root.length : root.value.character-count);
+            for i in (root.length > 0 ? root.length : max(4, root.value.character-count)): Rectangle {
+                width: 14px;
+                height: 14px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 7px;
+                border-width: 2px;
+                border-color: Tokens.pine;
+                background: i < root.value.character-count ? Tokens.pine : transparent;
+            }
+        }
+    }
+    for row in [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]]: HorizontalLayout {
+        alignment: center;
+        spacing: Tokens.space-l;
+        for d in row: DialKey { text: d; enabled: root.enabled; clicked => { root.press(d); keys.focus(); } }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Tokens.space-l;
+        if root.length == 0: DialKey {
+            text: @tr("OK");
+            quiet: true;
+            enabled: root.enabled && root.value.character-count >= 4;
+            clicked => { root.ok(); }
+        }
+        if root.length > 0: Rectangle { width: 72px; height: 72px; }
+        DialKey { text: "0"; enabled: root.enabled; clicked => { root.press("0"); keys.focus(); } }
+        DialKey {
+            text: "⌫";
+            label: @tr("Delete a digit");
+            quiet: true;
+            enabled: root.enabled && root.value != "";
+            clicked => { root.back(); keys.focus(); }
+        }
+    }
+}
+
+// Choosing an Enclave PIN: 4 or 6 digits (6 unless changed), typed on the
+// dial pad, then again to be sure. `chosen` gets it.
+export component PinSetup inherits VerticalLayout {
+    in property <bool> enabled: true;
+    callback chosen(string);
+    property <int> digits: 6;
+    // 0: the first time; 1: again.
+    property <int> step: 0;
+    property <string> first;
+    property <string> entry;
+    property <bool> mismatch: false;
+    spacing: Tokens.space-m;
+    alignment: center;
+
+    Secondary {
+        text: root.step == 0 ? @tr("Choose a {}-digit PIN.", root.digits) : @tr("Enter the same PIN again.");
+        horizontal-alignment: center;
+    }
+    if root.step == 0: HorizontalLayout {
+        alignment: center;
+        spacing: Tokens.space-s;
+        QuietButton {
+            text: @tr("4 digits");
+            outlined: root.digits == 4;
+            accessible-label: @tr("Use a 4-digit PIN");
+            clicked => { root.digits = 4; root.entry = ""; }
+        }
+        QuietButton {
+            text: @tr("6 digits");
+            outlined: root.digits == 6;
+            accessible-label: @tr("Use a 6-digit PIN");
+            clicked => { root.digits = 6; root.entry = ""; }
+        }
+    }
+    if root.mismatch: Text {
+        text: @tr("Those didn't match. Choose your PIN again.");
+        color: Tokens.danger;
+        font-size: Tokens.type-secondary;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    DialPad {
+        length: root.digits;
+        label: @tr("Enclave PIN");
+        enabled: root.enabled;
+        value <=> root.entry;
+        done(v) => {
+            if root.step == 0 {
+                root.first = v;
+                root.step = 1;
+                root.mismatch = false;
+            } else if v == root.first {
+                root.chosen(v);
+                root.step = 0;
+                root.first = "";
+            } else {
+                root.mismatch = true;
+                root.step = 0;
+                root.first = "";
+            }
+            root.entry = "";
+        }
+    }
+    if root.step == 1: HorizontalLayout {
+        alignment: center;
+        QuietButton { text: @tr("Start over"); clicked => { root.step = 0; root.first = ""; root.entry = ""; } }
+    }
+}

@@ -8,6 +8,8 @@
 //! u8 version (2) ‖ u8 app PIN set ‖ u32 memory ‖ u32 iterations ‖ u32 parallelism
 //!   ‖ salt (32) ‖ app check (32) ‖ emergency check (32) ‖ u32 timeout (seconds; 0 = never)
 //!   ‖ u8 biometric (Touch ID or Windows Hello opens the app lock; version 1 has none)
+//!   ‖ u8 Enclave PIN digits (0: a passphrase or none, 4, 6) ‖ u32 wrong tries in a row
+//!   ‖ u64 no try before (Unix seconds)                    (version 3; 1 and 2 have none)
 //! check = KMAC256(Argon2id(PIN, salt), "", 256, label)
 //!   labels "enclave/v1/store/app-lock", "enclave/v1/store/emergency-pin"
 //! ```
@@ -24,16 +26,64 @@ use enclave_crypto::pwhash::{self, PwParams};
 use enclave_crypto::rng::HedgedRng;
 use subtle::ConstantTimeEq;
 
-const VERSION: u8 = 2;
-/// Version 1's length; version 2 adds the biometric byte.
+const VERSION: u8 = 3;
+/// Version 1's length; version 2 adds the biometric byte, version 3 the
+/// Enclave PIN's length and the wrong tries.
 const LEN_V1: usize = 2 + 12 + 32 + 32 + 32 + 4;
-const LEN: usize = LEN_V1 + 1;
+const LEN_V2: usize = LEN_V1 + 1;
+const LEN: usize = LEN_V2 + 1 + 4 + 8;
 const L_APP: &str = "enclave/v1/store/app-lock";
 const L_EMERGENCY: &str = "enclave/v1/store/emergency-pin";
 /// Shortest app or emergency PIN.
 pub const MIN_PIN: usize = 4;
 /// The default time without use before the app locks (5 minutes).
 pub const DEFAULT_TIMEOUT: u32 = 300;
+/// Wrong tries before they are spaced out.
+pub const FREE_TRIES: u32 = 5;
+/// The keystore secret that holds the Enclave PIN for biometric unlock
+/// (hardware-bound to a fresh biometric check on Android).
+pub const PIN_SECRET: &str = "enclave-pin-unlock";
+
+/// What is wrong with `pin` as a new Enclave PIN: it is 4 or 6 digits.
+pub fn pin_problem(pin: &str) -> Option<&'static str> {
+    if !pin.bytes().all(|b| b.is_ascii_digit()) {
+        Some("An Enclave PIN is digits only.")
+    } else if pin.len() != 4 && pin.len() != 6 {
+        Some("An Enclave PIN has 4 or 6 digits.")
+    } else {
+        None
+    }
+}
+
+/// The Enclave PIN as a 32-byte keystore secret: its length, its digits,
+/// zeros.
+pub fn pin_to_secret(pin: &str) -> Option<zeroize::Zeroizing<[u8; 32]>> {
+    if pin_problem(pin).is_some() {
+        return None;
+    }
+    let mut s = zeroize::Zeroizing::new([0u8; 32]);
+    s[0] = pin.len() as u8;
+    s[1..=pin.len()].copy_from_slice(pin.as_bytes());
+    Some(s)
+}
+
+/// The PIN back from [`pin_to_secret`].
+pub fn pin_from_secret(s: &[u8; 32]) -> Option<zeroize::Zeroizing<String>> {
+    let n = usize::from(s[0]);
+    let digits = s.get(1..=n)?;
+    let pin = zeroize::Zeroizing::new(std::str::from_utf8(digits).ok()?.to_string());
+    pin_problem(&pin).is_none().then_some(pin)
+}
+
+/// How long to wait after `tries` wrong ones in a row: nothing for the
+/// first [`FREE_TRIES`], then 30 s, doubling up to an hour.
+pub fn backoff_secs(tries: u32) -> u64 {
+    if tries < FREE_TRIES {
+        0
+    } else {
+        (30u64 << (tries - FREE_TRIES).min(7)).min(3600)
+    }
+}
 
 /// What a PIN entered at the lock screen is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,9 +107,16 @@ pub struct LockFile {
     pub app_set: bool,
     /// Seconds without use before locking (0: never).
     pub timeout: u32,
-    /// Touch ID or Windows Hello opens the app lock too (never the
-    /// passphrase, and never root actions).
+    /// Biometrics open the lock: the app PIN's, or the Enclave PIN's
+    /// (from the keystore secret [`PIN_SECRET`]); never root actions.
     pub biometric: bool,
+    /// The profile is protected by an Enclave PIN of this many digits (4
+    /// or 6); 0: by a passphrase (from before the PIN) or nothing.
+    pub pin_len: u8,
+    /// Wrong PINs or passphrases in a row, kept across restarts.
+    pub tries: u32,
+    /// No try before this (Unix seconds).
+    pub wait_until: u64,
 }
 
 fn check(pin: &str, salt: &[u8; 32], params: PwParams, label: &str) -> Option<[u8; 32]> {
@@ -78,6 +135,9 @@ impl LockFile {
             app_set: false,
             timeout: DEFAULT_TIMEOUT,
             biometric: false,
+            pin_len: 0,
+            tries: 0,
+            wait_until: 0,
         })
     }
 
@@ -94,14 +154,40 @@ impl LockFile {
         v.extend_from_slice(&self.emergency);
         v.extend_from_slice(&self.timeout.to_be_bytes());
         v.push(u8::from(self.biometric));
+        v.push(self.pin_len);
+        v.extend_from_slice(&self.tries.to_be_bytes());
+        v.extend_from_slice(&self.wait_until.to_be_bytes());
         v
+    }
+
+    /// A wrong try at `now` (Unix seconds): counted, and the next one
+    /// waits as [`backoff_secs`] says. Returns the wait.
+    pub fn wrong(&mut self, now: u64) -> u64 {
+        self.tries = self.tries.saturating_add(1);
+        let wait = backoff_secs(self.tries);
+        self.wait_until = now.saturating_add(wait);
+        wait
+    }
+
+    /// A right one: the count starts over.
+    pub fn right(&mut self) {
+        self.tries = 0;
+        self.wait_until = 0;
+    }
+
+    /// Seconds still to wait at `now` before a try.
+    pub fn wait_left(&self, now: u64) -> u64 {
+        self.wait_until.saturating_sub(now)
     }
 
     /// Decode.
     pub fn decode(b: &[u8]) -> Option<Self> {
         let ok = match b.first() {
             Some(1) => b.len() == LEN_V1,
-            Some(&VERSION) => b.len() == LEN && b[LEN - 1] <= 1,
+            Some(2) => b.len() == LEN_V2 && b[LEN_V2 - 1] <= 1,
+            Some(&VERSION) => {
+                b.len() == LEN && b[LEN_V2 - 1] <= 1 && matches!(b[LEN_V2], 0 | 4 | 6)
+            }
             _ => false,
         };
         if !ok || b[1] > 1 {
@@ -120,7 +206,13 @@ impl LockFile {
             emergency: arr(78)?,
             app_set: b[1] == 1,
             timeout: u(110),
-            biometric: b.get(LEN - 1) == Some(&1),
+            biometric: b.get(LEN_V2 - 1) == Some(&1),
+            pin_len: b.get(LEN_V2).copied().unwrap_or(0),
+            tries: if b[0] == VERSION { u(LEN_V2 + 1) } else { 0 },
+            wait_until: b
+                .get(LEN_V2 + 5..LEN)
+                .and_then(|x| x.try_into().ok())
+                .map_or(0, u64::from_be_bytes),
         })
     }
 
@@ -209,10 +301,61 @@ mod tests {
         b.biometric = true;
         assert!(LockFile::decode(&b.encode()).unwrap().biometric);
         let mut v1 = g.encode();
-        v1.pop();
+        v1.truncate(LEN_V1);
         v1[0] = 1;
         let old = LockFile::decode(&v1).unwrap();
         assert!(!old.biometric && old.entered("1234") == Entered::App);
+        // Version 2 (no PIN length, no tries) still reads.
+        let mut v2 = b.encode();
+        v2.truncate(LEN_V2);
+        v2[0] = 2;
+        let two = LockFile::decode(&v2).unwrap();
+        assert!(two.biometric && two.pin_len == 0 && two.tries == 0);
+    }
+
+    #[test]
+    fn the_enclave_pin_is_4_or_6_digits_and_tries_are_kept() {
+        for ok in ["1234", "000000"] {
+            assert_eq!(pin_problem(ok), None);
+            let s = pin_to_secret(ok).unwrap();
+            assert_eq!(pin_from_secret(&s).unwrap().as_str(), ok);
+        }
+        for bad in ["123", "12345", "1234567", "12a4", "", "١٢٣٤"] {
+            assert!(pin_problem(bad).is_some(), "{bad}");
+            assert!(pin_to_secret(bad).is_none());
+        }
+        assert!(pin_from_secret(&[0; 32]).is_none());
+
+        let mut rng = HedgedRng::new().unwrap();
+        let mut f = LockFile::new(PwParams::FLOOR, &mut rng).unwrap();
+        f.pin_len = 6;
+        for _ in 0..FREE_TRIES - 1 {
+            assert_eq!(f.wrong(1000), 0);
+        }
+        assert_eq!(f.wrong(1000), 30, "the fifth wrong try waits 30 s");
+        assert_eq!(f.wrong(1000), 60);
+        // Kept across a restart (the file), not reset by one.
+        let g = LockFile::decode(&f.encode()).unwrap();
+        assert_eq!(
+            (g.pin_len, g.tries, g.wait_left(1000)),
+            (6, FREE_TRIES + 1, 60)
+        );
+        assert_eq!(g.wait_left(1100), 0);
+        let mut h = g.clone();
+        for _ in 0..40 {
+            h.wrong(0);
+        }
+        assert_eq!(h.wait_left(0), 3600, "at most an hour");
+        h.right();
+        assert_eq!((h.tries, h.wait_left(0)), (0, 0));
+        assert!(
+            LockFile::decode(&{
+                let mut x = g.encode();
+                x[LEN_V2] = 5;
+                x
+            })
+            .is_none()
+        );
     }
 
     #[test]
