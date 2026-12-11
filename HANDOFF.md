@@ -16,6 +16,24 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-11 (Claude Code, early morning): meek, guard fix, review bot hardening, 0.2.6
+- **meek** (0fbf220): built-in meek bridge through lyrebird; Settings offers Built-in,
+  Snowflake, meek; the "couldn't connect through your bridge" notice steps built-in →
+  Snowflake → meek. Without bridges, 40 s of arti finding no way to Tor is "blocked" (not
+  150 s). `ci/tor/blocked-net.sh` = a school-firewall netns (relays dropped, 80/443 only);
+  Live networks runs it. AriPC: obfs4 7 s, Snowflake 28 s, meek 33 s to first page.
+- **Flaky obfs4 step solved** (d5bcc15): vendored tor-guardmgr 0.46.0 with one fix (a bridge's
+  guard was dropped when its descriptor added the ed25519 id). CI branch pushes now queue per
+  branch instead of a run per commit (a new push no longer cancels; earlier ones did).
+- **enclave-review** (24e703d, 8876868): links over Tor take ~5–6 min; no 3-min cutoff, page says
+  "under way" after 90 s; `enclave-review probe` checks a live page end to end; restarts itself
+  (exit 75) when wedged. Stack runs `enclave-server:review-8876868` (built on AriPC, loaded).
+- 3f74883: a listed own device with no keys (a link abandoned half way) no longer makes every
+  later link / new contact fail (found on the App Review account); the page trims the password.
+- **0.2.6** bumped (version commit after 3f74883); tag `v0.2.6` once CI is green. After the
+  release, drop the review service's `image:` line in `/root/enclave-stack/compose.override.yml`
+  so it follows `latest` with the updater.
+
 ## 2026-12-10 (Claude Code, late night): Enclave PIN, App Review page live
 - **Enclave PIN** (1c33db3 + follow-up; Ari decided PR #40's question: yes, like Signal's).
   The store passphrase is now a 4- or 6-digit PIN on a dial pad (`DialPad`, `PinSetup` in
