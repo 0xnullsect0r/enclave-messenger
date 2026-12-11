@@ -14,7 +14,12 @@
 //! ```text
 //! enclave-review --state DIR --server ID[=ROUTE] --foundation FILE --server-list FILE
 //!                --password-file FILE [--listen ADDR] [--tord PATH]
+//! enclave-review probe --state DIR --server ID[=ROUTE] --foundation FILE
+//!                --server-list FILE [--tord PATH]
 //! ```
+//!
+//! `probe` checks a running page end to end as a reviewer's device: it
+//! prints a link code to paste into the page, then checks Sam answers.
 //!
 //! Without a route, the server's onion service from the list. `ROUTE` is `onion:NAME.onion`, `exit:DOMAIN[:PORT]` or
 //! `direct:DOMAIN[:PORT]` (through `enclave-tord` at `--tord`, as a device
@@ -50,8 +55,14 @@ use tokio::sync::{mpsc, oneshot};
 const KEEP_DEVICE_SECS: u64 = 14 * 24 * 3600;
 /// How often the account and Sam sync.
 const TICK: Duration = Duration::from_secs(3);
-/// How long a link may take (over Tor each request takes seconds).
+/// How long waiting for something over Tor may take (each request takes
+/// seconds).
 const LINK_PATIENCE: Duration = Duration::from_secs(180);
+/// A link is let finish: stopping one half way helps nobody. This only
+/// guards against one that hangs.
+const LINK_GUARD: Duration = Duration::from_secs(900);
+/// How long the page waits for a link before saying it is under way.
+const PAGE_WAIT: Duration = Duration::from_secs(90);
 /// The account's name, as the reviewer's app shows it.
 const ACCOUNT_NAME: &str = "App Review";
 const SAM_NAME: &str = "Sam";
@@ -100,19 +111,17 @@ struct LinkJob {
     done: oneshot::Sender<R<()>>,
 }
 
-async fn run(args: &[String]) -> R<()> {
+/// The server from `--server ID[=ROUTE]`, checked against the server list
+/// (`--foundation`, `--server-list`), with its route.
+fn resolve(
+    args: &[String],
+) -> R<(
+    [u8; 16],
+    enclave_net::transport::Route,
+    FoundationPublic,
+    Vec<u8>,
+)> {
     let need = |n: &str| flag(args, n).ok_or_else(|| format!("missing {n}"));
-    let state = PathBuf::from(need("--state")?);
-    std::fs::create_dir_all(&state).map_err(e)?;
-    let password = std::fs::read_to_string(need("--password-file")?).map_err(e)?;
-    let password = password.trim().to_string();
-    if password.len() < 12 {
-        return Err("the password must be at least 12 characters".into());
-    }
-    let listen: std::net::SocketAddr = flag(args, "--listen")
-        .unwrap_or_else(|| "127.0.0.1:8099".into())
-        .parse()
-        .map_err(e)?;
     let given = need("--server")?;
     let foundation =
         FoundationPublic::decode(&std::fs::read(need("--foundation")?).map_err(e)?).map_err(e)?;
@@ -137,6 +146,80 @@ async fn run(args: &[String]) -> R<()> {
     if parsed.server(&server).is_none() {
         return Err("--server isn't in the server list".into());
     }
+    Ok((server, route, foundation, list))
+}
+
+/// `enclave-review probe --state DIR --server … --foundation … --server-list
+/// … [--tord PATH]`: a reviewer's device, to check a running page end to
+/// end. It prints its link code on stdout and waits (10 minutes at most)
+/// for someone to paste it into the page; then Sam must be a contact and
+/// answer a message. Exits non-zero with what went wrong.
+async fn probe(args: &[String]) -> R<()> {
+    use enclave_core::{LinkProgress, LinkingDevice};
+    use std::io::Write as _;
+    let state = PathBuf::from(flag(args, "--state").ok_or("missing --state")?);
+    std::fs::create_dir_all(&state).map_err(e)?;
+    let (server, route, foundation, _list) = resolve(args)?;
+    let (transport, _tord) = net::transport(server, route, flag(args, "--tord"), &state).await?;
+    let memory = Options {
+        path: None,
+        keystore: Arc::new(enclave_store::MemoryKeystore::default()),
+        passphrase: None,
+        pw_params: PwParams::FLOOR,
+    };
+    let mut n = LinkingDevice::start(memory, transport, server)
+        .await
+        .map_err(|x| format!("link code: {x}"))?;
+    println!("{}", n.code());
+    let _ = std::io::stdout().flush();
+    let start = std::time::Instant::now();
+    loop {
+        if n.poll().await.map_err(e)? == LinkProgress::Ready {
+            break;
+        }
+        if start.elapsed() > Duration::from_secs(600) {
+            return Err("not linked after 10 minutes".into());
+        }
+        tokio::time::sleep(Duration::from_secs(3)).await;
+    }
+    let mut phone = n.finish().await.map_err(|x| format!("the account: {x}"))?;
+    phone.set_foundation(foundation).map_err(e)?;
+    eprintln!("enclave-review probe: linked as \"{}\"", phone.name());
+    let sam = phone
+        .contacts()
+        .into_iter()
+        .find(|c| c.name == SAM_NAME)
+        .ok_or("Sam isn't a contact")?;
+    phone
+        .send_text(&sam.root, "Hello from the probe")
+        .await
+        .map_err(|x| format!("sending to Sam: {x}"))?;
+    loop_until(&mut phone, "answer from Sam", |ev| match ev {
+        Event::Message { root, message } if *root == sam.root && !message.outgoing => Some(()),
+        _ => None,
+    })
+    .await?;
+    eprintln!("enclave-review probe: Sam answered");
+    Ok(())
+}
+
+async fn run(args: &[String]) -> R<()> {
+    if args.first().map(String::as_str) == Some("probe") {
+        return probe(args).await;
+    }
+    let need = |n: &str| flag(args, n).ok_or_else(|| format!("missing {n}"));
+    let state = PathBuf::from(need("--state")?);
+    std::fs::create_dir_all(&state).map_err(e)?;
+    let password = std::fs::read_to_string(need("--password-file")?).map_err(e)?;
+    let password = password.trim().to_string();
+    if password.len() < 12 {
+        return Err("the password must be at least 12 characters".into());
+    }
+    let listen: std::net::SocketAddr = flag(args, "--listen")
+        .unwrap_or_else(|| "127.0.0.1:8099".into())
+        .parse()
+        .map_err(e)?;
+    let (server, route, foundation, list) = resolve(args)?;
 
     let (transport, _tord) = net::transport(server, route, flag(args, "--tord"), &state).await?;
     let mut bot = Bot::start(&state, transport, server, Some((foundation, &list))).await?;
@@ -161,7 +244,7 @@ async fn run(args: &[String]) -> R<()> {
             _ = tick.tick() => bot.tick().await,
             job = queue.recv() => {
                 let Some(job) = job else { return Ok(()) };
-                let result = tokio::time::timeout(LINK_PATIENCE, bot.link(&job.code))
+                let result = tokio::time::timeout(LINK_GUARD, bot.link(&job.code))
                     .await
                     .unwrap_or_else(|_| Err("Linking took too long. Try again.".into()));
                 match &result {
@@ -343,15 +426,24 @@ impl Bot {
         {
             self.account.remove_device(&id).await.map_err(e)?;
         }
+        let began = std::time::Instant::now();
         let offer: LinkOffer =
             self.account.link_prepare(code).await.map_err(|x| {
                 format!("Couldn't read that code ({x}). Is the app still showing it?")
             })?;
+        let read = began.elapsed();
         let right = offer.right_choice();
-        self.account
+        let done = self
+            .account
             .link_confirm(offer, right)
             .await
-            .map_err(|x| format!("Couldn't finish linking ({x}). Try again."))
+            .map_err(|x| format!("Couldn't finish linking ({x}). Try again."));
+        eprintln!(
+            "enclave-review: reading the code took {} s, linking {} s",
+            read.as_secs(),
+            (began.elapsed() - read).as_secs()
+        );
+        done
     }
 }
 
@@ -453,7 +545,15 @@ mod page {
                 "Another device is being linked. Try again in a minute.",
             );
         }
-        match answer.await {
+        // Over Tor a link can take minutes: past PAGE_WAIT the page says
+        // so, and the link goes on.
+        let Ok(answer) = tokio::time::timeout(super::PAGE_WAIT, answer).await else {
+            return html(
+                StatusCode::ACCEPTED,
+                "Linking is under way; over Tor it can take a few minutes. Go back to the app: it opens the account when it's ready.",
+            );
+        };
+        match answer {
             Ok(Ok(())) => html(
                 StatusCode::OK,
                 "Linked. The app opens the account in a moment; Sam is in your conversations.",
