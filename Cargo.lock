@@ -3737,6 +3737,7 @@ dependencies = [
  "tor-hsservice",
  "tor-proto",
  "tor-rtcompat 0.46.0",
+ "tracing-subscriber",
  "webpki-roots",
 ]
 

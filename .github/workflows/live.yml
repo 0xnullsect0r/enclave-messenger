@@ -88,14 +88,20 @@ jobs:
         run: ci/tor/lyrebird.sh build target/release/lyrebird
       - name: obfs4 inside enclave-tord against lyrebird's obfs4 server (also in pieces)
         run: ci/tor/obfs4-interop.sh target/release/lyrebird
-      - name: Through Tor's built-in obfs4 bridges (obfs4 inside enclave-tord)
+      - name: Build enclave-tord with arti's log (feature arti-log, CI only)
+        run: cargo build --release --locked -p enclave-tord --features arti-log
+      - name: Through Tor's built-in obfs4 bridges (obfs4 in lyrebird, started by enclave-tord)
         run: |
           set -euo pipefail
           secret=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
           state=$(mktemp -d)
           mkfifo "$state.in"
           (echo "$secret"; sleep 900) > "$state.in" &
-          target/release/enclave-tord --state "$state" --builtin-bridges --report < "$state.in" > "$state.out" &
+          # arti's guard and directory log, to say why a run that
+          # bootstraps gets no exit circuit (bridge descriptors missing).
+          ENCLAVE_TOR_LOG=warn,tor_guardmgr=debug,tor_dirmgr::bridgedesc=debug \
+            target/release/enclave-tord --state "$state" --builtin-bridges --report \
+            < "$state.in" > "$state.out" 2> "$state.log" &
           for _ in $(seq 300); do grep -q 'ready\|blocked' "$state.out" && break; sleep 1; done
           cat "$state.out"
           port=$(awk '/ready/{print $2}' "$state.out")
@@ -108,7 +114,7 @@ jobs:
             echo "attempt $i failed"; sleep 20
           done
           cat "$state.json"
-          grep -q '"IsTor":true' "$state.json"
+          grep -q '"IsTor":true' "$state.json" || { tail -n 400 "$state.log"; false; }
       - name: Through Tor's built-in Snowflake bridges (lyrebird, started by enclave-tord)
         run: |
           set -euo pipefail
