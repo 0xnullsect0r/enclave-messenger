@@ -16,10 +16,12 @@ permissions:
 # installs it on first use.
 
 # Pull requests: a new push supersedes the run in progress. Branch pushes:
-# every commit gets its own complete run (a group per commit), so a burst
-# of pushes doesn't leave the branch with no finished result.
+# a group per branch without cancelling, so the run in progress finishes and
+# GitHub keeps only the newest push waiting behind it (a waiting run is
+# replaced by a newer one). A burst of pushes costs two runs, not one per
+# commit, and the branch's newest commit always gets a complete result.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
