@@ -16,6 +16,42 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-11 (Claude Code, morning): calls work, v0.2.6, Play closed test in review
+- **Calls never connected on the live service**, for two reasons, both fixed:
+  1. The family rule (route.rs, RT-18) needs a relay outside both home families, and Ari's stack
+     is the only family. Ari asked for a fallback (no second operator exists): 2c587f9, a call
+     both sides make *directly* falls back on any listed relay (`route::direct_fallback`; both
+     legs share one relay, which already forwards between its own sessions). The private route
+     stays strict. Tests `direct_calls_fall_back_on_one_family_private_route_never`,
+     `both_legs_on_one_relay_when_only_one_family_runs_relays`; docs/11-calls.md §3.2.
+  2. **pfSense had no port forward for the relay** (RELAY_PUBLIC_ADDR 23.161.184.9:51820/udp):
+     added WAN rdr UDP 51820 → 10.83.6.32 + pass rule "Enclave call relay" (config backup
+     `/root/config-pre-enclave-relay-20261211T095532.xml` on pfsense).
+  Verified on AriPC's emulators with 0.2.6: Call directly → Answer directly connects (voice and
+  a video call with screen share).
+- **v0.2.6 released** (tag on 618802c; CI green after a835545 licences, 618802c flaky Windows
+  tord test; the Nym-mixnet e2e job flaked once and passed on re-run; the release's image
+  signing hit a Rekor 500 and passed on re-run). The stack runs it (updater). The review
+  service now uses `ghcr.io/0xnullsect0r/enclave-server:latest` (override backup
+  `/root/enclave-backups/pre-review-latest-20261211T151143Z`).
+- Unreleased on main (5da1c87): hanging up ends the call on screen at once (EndCall waited for
+  the End message over Tor: 147 s seen; now sent on the next tick), and a direct call no longer
+  says "Private route: two relays…". Ship in 0.2.7.
+- **Play Console** (ari@arigreenecummings.com, developer "nullsector"; memory note
+  play-console-account): "Closed testing - Alpha" = 0.2.6 (20699), all countries, testers
+  "List 1"; declarations done (App access, full-screen intent, location, foreground services
+  with videos on Ari's Drive: 1-call / 2-screenshare / 3-stayconnected, link-shared). **All 23
+  pending changes sent for review 2026-12-11** (incl. store listing, data safety, content rating
+  saved by earlier sessions but never submitted). `PLAY_TRACK=internal,alpha` is set, so the next
+  tag goes to both tracks. Left: put the tester system's emails into a Play email list once
+  testers sign up (List 1 has only Ari), then 12 testers × 14 days → apply for production.
+- Emulator rig on AriPC (KVM; no NDK): AVDs enclave-a (5554, "Phone A") and enclave-b (5556,
+  "Phone B"), contacts of each other. Slint drops short taps (use `input swipe x y x y 120`);
+  `input text` + keyevent 66 types and sends (the field hides behind the keyboard);
+  `adb emu screenrecord screenshot` writes the file after returning (wait for it).
+- Finding, not looked into: with the app in the background at Standard privacy ("stay
+  connected"), a message took ~14 min to arrive (one sync round 378 s).
+
 ## 2026-12-11 (Claude Code, early morning): meek, guard fix, review bot hardening, 0.2.6
 - **meek** (0fbf220): built-in meek bridge through lyrebird; Settings offers Built-in,
   Snowflake, meek; the "couldn't connect through your bridge" notice steps built-in →
