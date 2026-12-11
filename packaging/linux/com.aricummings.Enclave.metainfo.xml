@@ -83,6 +83,11 @@
     <color type="primary" scheme_preference="dark">#111412</color>
   </branding>
   <releases>
+    <release version="0.2.6" date="2026-12-11">
+      <description>
+        <p>An Enclave PIN of 4 or 6 digits on a dial pad replaces the passphrase, with fingerprint or face unlock first where the device has it. Tor connects through networks that block it with meek, and says sooner when it is blocked. Starting is faster, slow actions say what they are doing, and the home screen says what helps when Tor can't connect.</p>
+      </description>
+    </release>
     <release version="0.2.5" date="2026-12-10">
       <description>
         <p>Taps answer at once while Enclave is connecting, Tor bridges are offered when a network blocks Tor, Tor's built-in obfs4 bridges connect again, and changing bridges reconnects your account without a restart. Capital letters type correctly from keyboards on Android.</p>
