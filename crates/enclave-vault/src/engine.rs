@@ -591,6 +591,9 @@ struct Engine {
     /// The call in progress, and how the last one ended (shown briefly).
     call: Option<calling::Call>,
     call_ended: Option<(enclave_ipc::CallView, std::time::Instant)>,
+    /// Call signalling to send on the next tick, not while a tap waits
+    /// (an `End` over Tor took 147 s: the call stayed on screen).
+    call_signals: Vec<([u8; 64], enclave_calls::message::CallMessage)>,
     /// Where call legs and running calls report.
     call_tx: mpsc::UnboundedSender<crate::calls::CallEvent>,
     /// The call relays in the build's server list.
@@ -1547,6 +1550,7 @@ pub async fn run_with(
         join_blocked: false,
         call: None,
         call_ended: None,
+        call_signals: Vec::new(),
         call_tx,
         listed_relays: Vec::new(),
         call_standby: None,

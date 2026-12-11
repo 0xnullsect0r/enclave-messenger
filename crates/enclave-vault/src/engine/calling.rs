@@ -508,8 +508,10 @@ impl Engine {
             _ if call.outgoing => "Cancelled call".into(),
             _ => "Missed call".into(),
         };
-        self.signal(&root, &CallMessage::End(id)).await;
+        // Ended here at once; telling them goes over Tor and can take
+        // minutes (147 s seen), so it goes on the next tick.
         self.finish_call(&line, "");
+        self.call_signals.push((root, CallMessage::End(id)));
     }
 
     pub(super) fn call_mute(&mut self, on: bool) {
@@ -910,6 +912,9 @@ impl Engine {
 
     /// Every tick: unanswered calls time out; the ended notice goes.
     pub(super) async fn call_upkeep(&mut self) {
+        for (root, m) in std::mem::take(&mut self.call_signals) {
+            self.signal(&root, &m).await;
+        }
         self.standby_upkeep().await;
         self.group_call_upkeep().await;
         self.call_link_upkeep();
@@ -997,7 +1002,9 @@ impl Engine {
                     .offer
                     .as_ref()
                     .is_some_and(|o| o.route == Route::Direct),
-            direct: call.on_direct,
+            // Chosen direct (its relay may be one family's: route.rs), not only once
+            // the media goes directly: never "Private route" then.
+            direct: call.on_direct || call.direct_wanted,
             screen: call.sharing,
             ..Default::default()
         }
