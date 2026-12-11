@@ -113,9 +113,10 @@ fn colors(v: &Value, mode: &str) -> Result<BTreeMap<String, Rgb>, TokenError> {
 impl Tokens {
     /// Parse `tokens.toml` text.
     pub fn parse(text: &str) -> Result<Self, TokenError> {
-        let v: Value = text
-            .parse()
-            .map_err(|e: toml::de::Error| TokenError::Parse(e.to_string()))?;
+        let v = Value::Table(
+            text.parse::<toml::Table>()
+                .map_err(|e| TokenError::Parse(e.to_string()))?,
+        );
         let light = colors(&v, "light")?;
         let dark = colors(&v, "dark")?;
         let pairs = v

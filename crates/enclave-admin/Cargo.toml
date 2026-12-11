@@ -32,12 +32,12 @@ hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 rustls = { version = "0.23.45", default-features = false, features = ["ring", "std"] }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["rt", "time", "net"] }
-toml = "0.8"
+toml = "1.1"
 webpki-roots = "1"
 
 [dev-dependencies]
 enclave-front = { path = "../enclave-front" }
 enclave-server = { path = "../enclave-server" }
 enclave-rpc = { path = "../enclave-rpc" }
-rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

@@ -84,7 +84,7 @@ impl ResolvesServerCert for CertStore {
 pub fn self_signed(domain: &str) -> Result<(String, String), String> {
     let ck =
         rcgen::generate_simple_self_signed(vec![domain.to_string()]).map_err(|e| e.to_string())?;
-    Ok((ck.cert.pem(), ck.key_pair.serialize_pem()))
+    Ok((ck.cert.pem(), ck.signing_key.serialize_pem()))
 }
 
 /// What the HTTPS routes serve.

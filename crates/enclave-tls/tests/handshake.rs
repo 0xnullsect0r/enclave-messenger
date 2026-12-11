@@ -14,7 +14,7 @@ fn cert() -> (CertificateDer<'static>, PrivateKeyDer<'static>) {
     let ck = rcgen::generate_simple_self_signed(vec!["front.test".into()]).unwrap();
     (
         ck.cert.der().clone(),
-        PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(ck.key_pair.serialize_der())),
+        PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(ck.signing_key.serialize_der())),
     )
 }
 
