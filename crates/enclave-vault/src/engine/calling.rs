@@ -275,12 +275,20 @@ impl Engine {
         let relays = self.relays();
         let candidates = calls::candidates(&relays);
         let picked = self.standby_relay(&[&home, &theirs]).or_else(|| {
-            route::caller_relay(&candidates, &home, &theirs, calls::draw()).and_then(|p| {
-                relays
-                    .iter()
-                    .find(|r| enclave_federation::relay_id(&r.identity) == p.id)
-                    .cloned()
-            })
+            route::caller_relay(&candidates, &home, &theirs, calls::draw())
+                // Calling directly: any relay when no family qualifies
+                // (route.rs); the private route never relaxes.
+                .or_else(|| {
+                    direct
+                        .then(|| route::direct_fallback(&candidates, calls::draw()))
+                        .flatten()
+                })
+                .and_then(|p| {
+                    relays
+                        .iter()
+                        .find(|r| enclave_federation::relay_id(&r.identity) == p.id)
+                        .cloned()
+                })
         });
         let now = self.transport.now();
         let mut rng = match HedgedRng::new() {
@@ -380,6 +388,12 @@ impl Engine {
             .standby_relay(&[&home, &their_relay.family])
             .or_else(|| {
                 route::callee_relay(&candidates, &home, &their_relay.family, calls::draw())
+                    // Both chose direct: any relay when no family qualifies.
+                    .or_else(|| {
+                        (direct && offer.route == Route::Direct)
+                            .then(|| route::direct_fallback(&candidates, calls::draw()))
+                            .flatten()
+                    })
                     .and_then(|p| {
                         relays
                             .iter()

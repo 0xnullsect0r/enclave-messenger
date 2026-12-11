@@ -5,8 +5,12 @@
 //! the callee's; the callee takes one whose family is neither its own home
 //! server's nor the caller relay's. Among the relays that qualify the
 //! choice is random, weighted by declared capacity (equal when none is
-//! declared). Family distinctness is never relaxed: with no relay that
-//! qualifies there is no private route, and the app says so.
+//! declared). Family distinctness is never relaxed for the private route:
+//! with no relay that qualifies there is no private route, and the app says
+//! so. A call the user chose to make directly (each end already sees the
+//! other's address) may instead fall back on any listed relay
+//! ([`direct_fallback`]): while only one operator family runs relays, that
+//! is the only way a call connects at all.
 
 /// A relay as the server list names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +66,13 @@ pub fn callee_relay<'a>(
     pick(relays, &[callee_home, caller_relay_family], draw)
 }
 
+/// A direct call's relay when no relay passes the family rule: any listed
+/// relay with a declared family, weighted the same way. Never for the
+/// private route.
+pub fn direct_fallback(relays: &[Candidate], draw: u64) -> Option<&Candidate> {
+    pick(relays, &[], draw)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,5 +120,19 @@ mod tests {
         // The callee can't be left with the caller relay's family either.
         let two = vec![relay(4, "gamma", 1)];
         assert_eq!(callee_relay(&two, "beta", "gamma", 0), None);
+    }
+
+    #[test]
+    fn direct_calls_fall_back_on_one_family_private_route_never() {
+        // One operator runs every server and relay (a federation of one).
+        let one = vec![relay(1, "alpha", 1), relay(2, "", 5)];
+        assert_eq!(caller_relay(&one, "alpha", "alpha", 3), None);
+        assert_eq!(callee_relay(&one, "alpha", "alpha", 3), None);
+        for draw in 0..100 {
+            // Only relays with a declared family.
+            assert_eq!(direct_fallback(&one, draw).map(|r| r.id[0]), Some(1));
+        }
+        assert_eq!(direct_fallback(&[relay(2, "", 1)], 0), None);
+        assert_eq!(direct_fallback(&[], 0), None);
     }
 }

@@ -47,14 +47,14 @@ who answers.
 - Name: `Demo account (App Review page)`
 - Username: `app-review`
 - Password: (from Proton Pass)
-- Any other information needed to access your app (paste as is):
+- Any other information needed to access your app (paste as is; Play allows 500 characters):
 
-> Enclave has no user names or passwords: accounts are keys created on the
-> device. To use a ready demo account with a contact who answers: open
-> Enclave, choose "I already have Enclave", tap "Copy code" (up to a minute
-> while it connects through Tor), then open
+> No user names: an account is keys made on the device. For a demo account
+> with a contact who answers: open Enclave, choose "I already have Enclave",
+> tap "Copy code" (up to a minute while it connects via Tor), open
 > https://review.enclave.aricummings.com in a browser, enter the password
-> above, paste the code and tap "Link this device". Enclave then opens the
-> demo account; the contact "Sam" answers every message. "Get started"
-> creates a fresh account instead. If the network blocks Tor, the app offers
-> built-in bridges.
+> above, paste the code, tap "Link this device". Enclave opens the demo
+> account; "Sam" answers every message. "Get started" makes a fresh account.
+> If the network blocks Tor, the app offers bridges.
+
+Entered in Play Console on 2026-12-11 ("full access" ticked).

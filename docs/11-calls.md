@@ -53,6 +53,8 @@ caller ──WireGuard (ticket PSK)──▶ relay R1 ══X448 + ML-KEM link�
 - The caller picks a relay whose family differs from the caller's home server family and the callee's home server family. The offer carries the caller relay's ID.
 - The callee picks a relay whose family differs from the callee's home server family and the caller relay's family.
 - Choice among eligible relays is uniformly random, weighted by declared capacity.
+- The private route never relaxes these rules: with no eligible relay the app says "Couldn't find a private route right now".
+- **Direct calls fall back** (`route::direct_fallback`): when no relay passes the family rule and the caller chose **Call directly** (and the callee answers directly), each side takes any listed relay with a declared family, so in a federation of one operator both legs are on the same relay (the relay forwards between its own sessions; test `both_legs_on_one_relay_when_only_one_family_runs_relays`). That relay's operator can then see both ends' addresses, on top of each end seeing the other's, which the direct-call warning already accepts; the relay still carries only sealed media. Until a second operator family runs a relay, this is the only way a call connects.
 
 ### 3.3 Relay tickets
 

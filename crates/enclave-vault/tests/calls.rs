@@ -192,6 +192,71 @@ async fn audio_goes_both_ways_through_two_relays() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A federation of one operator: a direct call falls back on its one relay
+/// (`route::direct_fallback`), both legs on it, and the audio still flows
+/// through it until (and unless) the direct path opens.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn both_legs_on_one_relay_when_only_one_family_runs_relays() {
+    let _turn = REALTIME.lock().await;
+    let dir = std::env::temp_dir().join(format!("enclave-onerelay-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (l, r, addr) = relay(&dir.join("a"), "alpha").await;
+    let t = enclave_net::transport::TcpTransport::new(Default::default());
+    let leg_a = calls::open_leg(&t, &l).await.unwrap();
+    let leg_b = calls::open_leg(&t, &l).await.unwrap();
+
+    let mut rng = HedgedRng::new().unwrap();
+    let pending = signal::offer(Media::Audio, Route::Direct, vec![], now(), &mut rng).unwrap();
+    let id = pending.offer().call_id;
+    let (ans, kb) = signal::answer(pending.offer(), vec![], b"conv", now(), &mut rng).unwrap();
+    let ka = pending.finish(&ans, b"conv", now()).unwrap();
+
+    let helpers = Helpers::in_process();
+    let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
+    let mut sides = Vec::new();
+    for (leg, keys, caller) in [(leg_a, ka, true), (leg_b, kb, false)] {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let (out_tx, out_rx) = mpsc::unbounded_channel();
+        let plan = Plan {
+            id,
+            keys,
+            caller,
+            peer_relay: addr,
+            codec: helpers.open_call().await.unwrap(),
+            video: None,
+        };
+        tokio::spawn(calls::run(leg, plan, rx, out_tx, ev_tx.clone()));
+        sides.push((tx, out_rx));
+    }
+    let (b_tx, mut b_out) = sides.pop().unwrap();
+    let (a_tx, _a_out) = sides.pop().unwrap();
+    let mut tick = tokio::time::interval(Duration::from_millis(20));
+    for f in 0..100 {
+        tick.tick().await;
+        a_tx.send(ToCall::Mic(tone(f))).unwrap();
+        b_tx.send(ToCall::Mic(vec![0; 960])).unwrap();
+    }
+    let mut connected = 0;
+    while let Ok(ev) = ev_rx.try_recv() {
+        if matches!(ev, CallEvent::Media(i, FromCall::Connected) if i == id) {
+            connected += 1;
+        }
+    }
+    assert_eq!(connected, 2, "both sides heard the other");
+    let mut loud = 0;
+    while let Ok(Out::CallAudio(pcm)) = b_out.try_recv() {
+        let e: f64 = pcm.iter().map(|s| f64::from(*s).powi(2)).sum::<f64>() / pcm.len() as f64;
+        if e > 1e5 {
+            loud += 1;
+        }
+    }
+    assert!(loud > 40, "Ben heard Ada in {loud} frames");
+    // Nothing went to another relay: there is none.
+    assert_eq!(r.lock().await.stats().to_peer, 0);
+    drop((a_tx, b_tx));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn video_goes_through_two_relays() {
     let _turn = REALTIME.lock().await;
