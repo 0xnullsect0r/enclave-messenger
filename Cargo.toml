@@ -40,6 +40,7 @@ members = [
     "crates/enclave-credgate",
     "crates/enclave-front",
     "crates/enclave-e2e",
+    "crates/enclave-review",
     "crates/enclave-fuzz",
     "crates/enclave-nym",
     "crates/enclave-ingress",

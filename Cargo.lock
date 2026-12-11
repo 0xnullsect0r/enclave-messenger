@@ -3563,6 +3563,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "enclave-review"
+version = "0.2.5"
+dependencies = [
+ "async-trait",
+ "axum",
+ "enclave-core",
+ "enclave-crypto",
+ "enclave-federation",
+ "enclave-net",
+ "enclave-proto",
+ "enclave-rpc",
+ "enclave-server",
+ "enclave-service",
+ "enclave-sim",
+ "enclave-store",
+ "enclave-tord",
+ "form_urlencoded",
+ "subtle",
+ "tokio",
+]
+
+[[package]]
 name = "enclave-rpc"
 version = "0.2.5"
 dependencies = [

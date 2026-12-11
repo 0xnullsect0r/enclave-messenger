@@ -362,6 +362,43 @@ services:
   # socket, which is root on this host; ENCLAVE_AUTO_UPDATE=0 leaves it
   # out. Run compose from the stack's folder: the folder is mounted at the
   # same path inside, so the stack's relative paths still hold.
+  # The App Review account (profile `review`, docs/19-ops.md §6): a demo
+  # account and a contact who answers, for app store reviewers, who link
+  # their device on a password page. It reaches the server through Tor at
+  # the onion service the server list gives, as a device does. The page
+  # listens on REVIEW_BIND (localhost by default): put it behind TLS.
+  # REVIEW_SERVER_ID is the id `server init` printed; the password is
+  # ./review-password (one line, at least 12 characters).
+  review:
+    <<: *service
+    profiles: [review]
+    entrypoint: ["/usr/local/bin/enclave-review"]
+    command:
+      - --state
+      - /var/lib/enclave/review
+      - --server
+      - ${REVIEW_SERVER_ID:-}
+      - --foundation
+      - ${FOUNDATION_PUB:-/etc/enclave/foundation/foundation.pub}
+      - --server-list
+      - /var/lib/enclave/server/server-list.bin
+      - --password-file
+      - /run/secrets/review-password
+      - --tord
+      - /usr/local/bin/enclave-tord
+      - --listen
+      - 0.0.0.0:8099
+    ports:
+      - "${REVIEW_BIND:-127.0.0.1:8099}:8099"
+    volumes:
+      - ./foundation:/etc/enclave/foundation:ro
+      - ./review-password:/run/secrets/review-password:ro
+      - server-data:/var/lib/enclave/server:ro
+      - review-data:/var/lib/enclave/review
+    tmpfs: [/tmp]
+    networks: [egress, edge]
+    depends_on: [onion]
+
   updater:
     image: ${ENCLAVE_UPDATER_IMAGE:-ghcr.io/0xnullsect0r/enclave-updater}:${ENCLAVE_VERSION:-latest}
     restart: unless-stopped
@@ -411,6 +448,7 @@ volumes:
   push-ingress-data:
   push-onion-data:
   push-egress-tor:
+  review-data:
   credgate-keys:
   credgate-data:
   registrar-data:

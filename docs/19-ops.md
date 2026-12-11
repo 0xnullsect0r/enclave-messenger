@@ -109,6 +109,18 @@ VerifyUpdate(target):
 | Client-side scanning, key escrow | Never shipped; withdraw from a store rather than comply | Always |
 | Transparency | Annual report; no warrant canary | Yearly |
 
+## 6. The App Review account (`enclave-review`)
+
+App Store and Play reviewers expect a demo login. Enclave has none: an account is keys made on a device. `crates/enclave-review` stands in for one. It holds a demo account ("App Review", the primary device) and a contact, Sam, on the operator's own server, and serves one page behind a password:
+
+1. The reviewer installs the app, chooses **I already have Enclave**, and taps **Copy code**.
+2. On the page they paste the code with the password from the review notes. The program links the device as the account's primary would; it picks the matching words itself (`LinkOffer::right_choice`, used nowhere else). The app skips the words and opens the account.
+3. Sam is in the conversations and answers each message from a short list, at most 30 an hour per person. Sam also accepts anyone who writes to them.
+
+The account holds at most `MAX_DEVICES` (5) devices. A link past that removes the oldest reviewer's device, and each reviewer's device is removed 14 days after it was linked. The program reaches the server through Tor, at the onion service the server list gives (`--server ID`), the way a device does. Test: `a_reviewer_links_and_sam_answers` (`cargo test -p enclave-review`).
+
+**Running it:** compose profile `review` (off by default), in the server image. Set `REVIEW_SERVER_ID` and write `./review-password` (one line, at least 12 characters). Put the page (`REVIEW_BIND`, localhost by default) behind TLS. The review notes give the page's address, the password and steps 1–3. The page sends `noindex` and `X-Frame-Options: DENY`, and answers a wrong password only after 2 s, one at a time.
+
 ## Open questions
 
 1. **Resolved:** neither. A maintainer signature is an SLH-DSA signature plus a composite Ed448 + ML-DSA-87 signature under `enclave/v1/update/release`, and the composite carries the context in its message representative, so both halves are bound to it (ADR 0005; `label-registry.md` Open question 1).

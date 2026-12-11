@@ -21,13 +21,17 @@ enclave-proto = { path = "../enclave-proto" }
 enclave-rpc = { path = "../enclave-rpc" }
 enclave-service = { path = "../enclave-service" }
 enclave-store = { path = "../enclave-store" }
+enclave-tord = { path = "../enclave-tord", default-features = false, features = ["launch"] }
 async-trait = "0.1"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "macros", "sync", "time", "signal"] }
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "form"] }
-hyper = { version = "1", features = ["server", "http1"] }
-hyper-util = { version = "0.1", features = ["server", "service", "http1", "tokio"] }
-serde = { version = "1", features = ["derive"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+form_urlencoded = "1"
+subtle = "2.6.1"
 
 [[bin]]
 name = "enclave-review"
 path = "src/main.rs"
+
+[dev-dependencies]
+enclave-sim = { path = "../enclave-sim" }
+enclave-server = { path = "../enclave-server" }
