@@ -82,11 +82,33 @@ impl Drop for Tord {
     }
 }
 
+/// Returns once a tord holds `state`'s claim (`enclave-tord.lock`, the
+/// same lock: flock on Unix, LockFileEx on Windows).
+fn wait_until_held(state: &std::path::Path) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while std::time::Instant::now() < deadline {
+        if let Ok(f) = std::fs::OpenOptions::new()
+            .write(true)
+            .open(state.join("enclave-tord.lock"))
+        {
+            match f.try_lock() {
+                Err(std::fs::TryLockError::WouldBlock) => return,
+                Ok(()) => drop(f.unlock()),
+                Err(std::fs::TryLockError::Error(_)) => {}
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("no tord claimed {}", state.display());
+}
+
 #[test]
 fn a_second_tord_waits_for_the_first() {
     let state = fresh();
     let first = start(&state, false);
-    std::thread::sleep(Duration::from_millis(500));
+    // Only once the first holds the directory (a fixed pause wasn't
+    // enough on a busy Windows runner: the second got there first).
+    wait_until_held(&state);
     let second = start(&state, false);
     assert_eq!(
         second.next(Duration::from_secs(10)).as_deref(),
