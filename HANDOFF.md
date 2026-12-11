@@ -16,6 +16,36 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-10 (Claude Code, night): App Review bot, deps part 2, obfs4 CI log
+- Pushed the speed/UX commits that were local only (0b0244d faster start + startup timings in
+  the vault log, aafc203 cargo update part 1, 855b909 Gradle 429 retries, db90efa, 5286dc7)
+  after a clean workspace clippy and vault/platform/media tests.
+- **Local test trap:** `enclave-vault` `keystore::tests::profiles_move_into_the_platform_keystore`
+  talks to the desktop's Secret Service. With AriPC's screen locked the keyring prompt can't be
+  answered and the test hangs forever (one ran 80 min). Run with
+  `-- --skip profiles_move_into_the_platform_keystore` unless Ari is at the desk.
+- **App Review bot** `crates/enclave-review` (bf50164), docs/19-ops.md §6: a demo account
+  ("App Review", primary) and Sam on the operator's server; a password page where a reviewer
+  pastes the link code from "I already have Enclave" (Copy code); the bot links the device
+  (`right_choice`), Sam answers (30/h per person, accepts anyone). ≤5 devices: oldest reviewer's
+  removed on overflow, each after 14 days. Reaches the server over Tor at the list's onion
+  (`--server ID`). In the server image (enclave-tord is now copied in too), compose profile
+  `review` (off), page on 127.0.0.1:8099. Test `a_reviewer_links_and_sam_answers`.
+  **Not deployed.** Needs from Ari: a public HTTPS name for the page (proxy), the password, then
+  `REVIEW_SERVER_ID` + `./review-password` on the stack, `COMPOSE_PROFILES=…,review`, and the
+  App Store / Play review notes (address, password, steps).
+- **Deps part 2** on branch `deps/part2` (a0989b9): base64 0.23, png 0.18, pollster 1, rcgen
+  0.14, resvg 0.49, rfd 0.18, toml 1.1, x11rb 0.14, libloading 0.9 (Linux clippy/tests/deny/vet
+  green locally; merge once CI's Windows/macOS/Android jobs pass). Left of #39, each alone:
+  crypto crates (dalek 5/3, sha2/sha3/hmac/pbkdf2/blake2, fips205, libcrux-*), redb 5 (profile DB
+  format: needs a migration test), zbus 6/ashpd 0.14, jni 0.22, windows 0.101, arti bump
+  (tor-rtcompat), wasmi 2 (build script vs deny.toml).
+- **Live networks obfs4 step:** the failures are "No usable guards … 7/7 as unsuitable to
+  purpose" = arti never gets the bridges' descriptors (`dir_info_missing`), though it
+  bootstraps through them. 3/3 local runs connect. 4425b1c adds feature `arti-log`
+  (`ENCLAVE_TOR_LOG`, CI only) and prints arti's guard/bridgedesc log when the step fails: read
+  the next failing run's log to find the cause.
+
 ## 2026-12-10 (Claude Code, evening): site, closed test, push-onion, home Tor notices
 - **Website** `site/` (fe4d971): landing, `/app`, `/download` (GitHub's latest release by
   platform), `/privacy` (= PRIVACY.md, a test keeps them in step), `/delete-account`; CI job
@@ -140,8 +170,8 @@ Driving two Android emulators to find why the app "never connects" and why taps 
    Decide with Ari whether the key-file passphrase becomes an "Enclave PIN" (0.1.7 did that).
 3. Tor failing *with* bridges set shows "Tor didn't start" (5), not "blocked" (2): the home
    screen's "Use a bridge" notice doesn't show then (Settings does).
-4. App Store review needs reviewer access: build the review bot `crates/enclave-review`
-   (only a Cargo.toml so far; `LinkOffer::right_choice()` was added for it).
+4. App Store review needs reviewer access: the bot `crates/enclave-review` is built and
+   tested; deploy it (see the night section above).
 5. Dependencies: Dependabot #39 (cargo, 62 updates) breaks the build (zbus 5 `blocking` gone,
    wasmi_ir's new build script vs deny.toml, nym/Cargo.lock): take it in parts. #35 (actions)
    is small.
