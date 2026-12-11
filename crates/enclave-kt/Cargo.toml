@@ -25,7 +25,7 @@ curve25519-dalek = "4"
 sha2 = "0.10"
 # C2SP cosignature/v1 notes (`c2sp.rs`): Ed25519 and standard base64.
 ed25519-dalek = "2"
-base64 = "0.22"
+base64 = "0.23"
 async-trait = "0.1"
 thiserror = "2"
 protobuf = "3"

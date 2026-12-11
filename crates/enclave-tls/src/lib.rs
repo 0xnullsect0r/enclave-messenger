@@ -30,6 +30,9 @@ use std::sync::Arc;
 
 /// The Enclave profile: TLS 1.3, `TLS_AES_256_GCM_SHA384`, SecP384r1MLKEM1024.
 pub fn provider() -> CryptoProvider {
+    // rustls 0.23.48 deprecates ring's provider for having no post-quantum
+    // key exchange; ours replaces every kx group with the hybrid above.
+    #[allow(deprecated)]
     let base = rustls::crypto::ring::default_provider();
     CryptoProvider {
         cipher_suites: vec![rustls::crypto::ring::cipher_suite::TLS13_AES_256_GCM_SHA384],
@@ -40,6 +43,9 @@ pub fn provider() -> CryptoProvider {
 
 /// rustls's default profile, for the outside world only (the ACME CA).
 pub fn compat_provider() -> CryptoProvider {
+    // Deprecated in rustls 0.23.48 for having no post-quantum key exchange,
+    // which is what compat means here.
+    #[allow(deprecated)]
     rustls::crypto::ring::default_provider()
 }
 
