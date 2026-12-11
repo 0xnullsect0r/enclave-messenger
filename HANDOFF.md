@@ -16,6 +16,33 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-10 (Claude Code, late night): Enclave PIN, App Review page live
+- **Enclave PIN** (1c33db3 + follow-up; Ari decided PR #40's question: yes, like Signal's).
+  The store passphrase is now a 4- or 6-digit PIN on a dial pad (`DialPad`, `PinSetup` in
+  `controls.slint`; Backspace through the Rust global `PinText.without-last`), biometrics first.
+  lock.bin v3 holds the PIN length and persisted wrong tries (5 free, then 30 s doubling to 1 h).
+  Biometric unlock keeps the PIN as keystore secret `enclave-pin-unlock` (never with file keys);
+  on Android its Keystore key is auth-bound (30 s after a strong biometric or the screen lock).
+  Verified on emulator-5554 (Bob): set a 6-digit PIN, cold start → locked on the pad, wrong PIN,
+  backspace, right PIN (~7 s Argon2id), Unlock with fingerprint (system prompt), Lock now →
+  prompt by itself → fingerprint opens. A newly enrolled fingerprint does **not** invalidate the
+  key (Android: only for keys without a validity window/screen-lock fallback); docs say so.
+  Emulator-5554 now has screen lock PIN 1111 and fingerprints 1 and 2 enrolled; Bob's Enclave
+  PIN is 246810. Phones re-check biometric availability every 10 ticks. Docs: 14-storage.md §5.
+  Not done: macOS/iOS Keychain access control for the PIN secret (the vault gates it after
+  LocalAuthentication), Windows Hello for *turning on* (no window handle in SetBiometric).
+- **App Review page live:** https://review.enclave.aricummings.com (NPM proxy host 66, Let's
+  Encrypt cert 95, forced HTTPS + HSTS; wildcard DNS already covered it). Password: Proton Pass
+  Personal → "Enclave App Review page" (24 chars; never printed). On the stack: service `review`
+  in `/root/enclave-stack/compose.override.yml`, image `enclave-server:review-1c33db3` built on
+  AriPC and `docker load`ed (the updater doesn't touch it); once a release's image has
+  enclave-review, drop the `image:` line. `COMPOSE_PROFILES=push,registrar,review`; page bound
+  to 10.83.6.32:8099; `./review-password` (0600, 65532). Backup of .env/override:
+  `/root/enclave-backups/pre-review-20261211T021935Z`. `compose up -d review` also recreated
+  `server` and `onion` (brief restart). Live checks: wrong password 403, bad code refused, the
+  bot reaches the server over the onion. Review notes to paste: `docs/app-review-notes.md`.
+  AriPC's temporary root key on the LXC was removed after copying the password.
+
 ## 2026-12-10 (Claude Code, night): App Review bot, deps part 2, obfs4 CI log
 - Pushed the speed/UX commits that were local only (0b0244d faster start + startup timings in
   the vault log, aafc203 cargo update part 1, 855b909 Gradle 429 retries, db90efa, 5286dc7)
@@ -170,8 +197,8 @@ Driving two Android emulators to find why the app "never connects" and why taps 
    Decide with Ari whether the key-file passphrase becomes an "Enclave PIN" (0.1.7 did that).
 3. Tor failing *with* bridges set shows "Tor didn't start" (5), not "blocked" (2): the home
    screen's "Use a bridge" notice doesn't show then (Settings does).
-4. App Store review needs reviewer access: the bot `crates/enclave-review` is built and
-   tested; deploy it (see the night section above).
+4. App Store review: the page is live (late-night section); paste `docs/app-review-notes.md`
+   into App Store Connect and Play Console (Ari's accounts).
 5. Dependencies: Dependabot #39 (cargo, 62 updates) breaks the build (zbus 5 `blocking` gone,
    wasmi_ir's new build script vs deny.toml, nym/Cargo.lock): take it in parts. #35 (actions)
    is small.

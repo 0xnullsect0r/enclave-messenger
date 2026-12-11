@@ -1767,6 +1767,18 @@ pub async fn run_with(
                     e.lock_now();
                     e.push();
                 }
+                // On a phone, a fingerprint or face may have been enrolled
+                // (or removed) while Enclave ran: Settings offers what
+                // there is now.
+                if PHONE && ticks.is_multiple_of(10) {
+                    let now = enclave_platform::biometric::available()
+                        .then(enclave_platform::biometric::name)
+                        .flatten();
+                    if now != e.biometric_name {
+                        e.biometric_name = now;
+                        e.push();
+                    }
+                }
                 e.call_upkeep().await;
                 slow.part("calls");
                 // netd answers nothing until Tor is up: a request begun
@@ -3776,7 +3788,7 @@ impl Engine {
                             "Enclave PIN removed. Anyone using this device can open Enclave.".into()
                         } else if dropped_emergency {
                             format!(
-                                "Enclave PIN set. If you had an emergency PIN, set it again with {} digits.",
+                                "Enclave PIN set. An emergency PIN, if you had one, was removed: set it again with {} digits.",
                                 p.len()
                             )
                         } else if !kept {
@@ -4146,10 +4158,9 @@ impl Engine {
                     self.push();
                     match pin.map(|p| (self.open_with(&p), p)) {
                         Some((Ok(()), _)) => self.right_unlock(),
-                        // Gone or stale (new fingerprints make Android's
-                        // key unusable; a PIN changed elsewhere): the PIN
-                        // opens it, and biometric unlock is turned on
-                        // again in Settings.
+                        // Gone or stale (the keystore key lost, a PIN
+                        // changed elsewhere): the PIN opens it, and
+                        // biometric unlock is turned on again in Settings.
                         _ => {
                             self.forget_pin_secret();
                             if let Some(lf) = self.lock_mut() {

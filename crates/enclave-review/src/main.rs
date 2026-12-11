@@ -163,7 +163,7 @@ async fn run(args: &[String]) -> R<()> {
                 let Some(job) = job else { return Ok(()) };
                 let result = tokio::time::timeout(LINK_PATIENCE, bot.link(&job.code))
                     .await
-                    .unwrap_or_else(|_| Err("linking took too long; try again".into()));
+                    .unwrap_or_else(|_| Err("Linking took too long. Try again.".into()));
                 match &result {
                     Ok(()) => eprintln!("enclave-review: linked a device"),
                     Err(err) => eprintln!("enclave-review: a link failed: {err}"),
@@ -335,7 +335,7 @@ impl Bot {
     async fn link(&mut self, code: &str) -> R<()> {
         let code = code.trim();
         if !code.starts_with("enclave:") || code.len() > 4096 {
-            return Err("that isn't a link code: copy the whole code the app shows".into());
+            return Err("That isn't a link code: copy the whole code the app shows.".into());
         }
         // Room for the new device: the oldest reviewer's goes.
         if self.account.devices().len() >= MAX_DEVICES
@@ -345,13 +345,13 @@ impl Bot {
         }
         let offer: LinkOffer =
             self.account.link_prepare(code).await.map_err(|x| {
-                format!("couldn't read that code ({x}); is the app still showing it?")
+                format!("Couldn't read that code ({x}). Is the app still showing it?")
             })?;
         let right = offer.right_choice();
         self.account
             .link_confirm(offer, right)
             .await
-            .map_err(|x| format!("couldn't finish linking ({x}); try again"))
+            .map_err(|x| format!("Couldn't finish linking ({x}). Try again."))
     }
 }
 
