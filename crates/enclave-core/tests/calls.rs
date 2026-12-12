@@ -194,3 +194,41 @@ async fn group_call_signalling_reaches_the_members() {
     let line = ada.group_messages(&gid).unwrap().pop().unwrap();
     assert!(line.notice && line.text == "You started a call");
 }
+
+/// Call signalling spends write tokens like any message, so it counts
+/// toward the refill: someone who only ever calls (offers, ringing,
+/// answers, hang-ups) never runs out of ways to reach the other side.
+#[tokio::test(flavor = "multi_thread")]
+async fn calling_alone_keeps_the_write_tokens_coming() {
+    let net = LocalTransport::new();
+    net.add_server(enclave_server::Config {
+        id: S1,
+        effort_request: 4,
+        effort_claim: 1,
+        blob_tokens_per_day: 64,
+        effort_username: 1,
+        ..Default::default()
+    })
+    .unwrap();
+    let (mut ada, _) = Client::create(memory(), Arc::new(net.clone()), S1, "Ada")
+        .await
+        .unwrap();
+    let (mut ben, _) = Client::create(memory(), Arc::new(net.clone()), S1, "Ben")
+        .await
+        .unwrap();
+    let a = ada.root();
+    ada.add_contact(&ben.card(), "hi").await.unwrap();
+    ben.sync().await.unwrap();
+    ben.accept(&a).await.unwrap();
+    ada.sync().await.unwrap();
+    // Far more than the hello's tokens, with nothing but call signalling
+    // between them.
+    for i in 0..48u8 {
+        let id = [i; 16];
+        ben.send_call(&a, &CallMessage::Ringing(id).encode())
+            .await
+            .unwrap_or_else(|e| panic!("call message {i}: {e}"));
+        assert_eq!(calls(ada.sync().await.unwrap()).len(), 1);
+        ben.sync().await.unwrap();
+    }
+}

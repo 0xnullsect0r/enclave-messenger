@@ -997,6 +997,11 @@ impl LocalRoutes {
         self.back.get(&seen).copied().unwrap_or(seen)
     }
 
+    /// How many peers have a route.
+    pub fn len(&self) -> usize {
+        self.out.len()
+    }
+
     /// No routes.
     pub fn is_empty(&self) -> bool {
         self.out.is_empty()

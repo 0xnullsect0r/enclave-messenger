@@ -300,7 +300,7 @@ async fn run(args: &[String]) -> Result<(), String> {
     if !routes.is_empty() {
         eprintln!(
             "enclave-relay: reaching {} peer(s) at local addresses",
-            cfg.relay.local_routes.len()
+            routes.len()
         );
     }
     // The relays in the server list, as peers.

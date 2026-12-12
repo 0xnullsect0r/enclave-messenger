@@ -2467,6 +2467,10 @@ impl Client {
                     events.extend(self.on_closed(&root)?);
                 }
                 Content::Call(message) => {
+                    // It spent one of our tokens like any message: count
+                    // it, or someone who only calls runs dry and can't
+                    // even answer.
+                    c.received_since_refill = c.received_since_refill.saturating_add(1);
                     events.push(Event::Call {
                         from: root,
                         message,
