@@ -955,8 +955,65 @@ pub fn kem_secret(link: &X448Secret) -> (MlKemSecret, MlKemPublic) {
     MlKemSecret::from_seed(&seed)
 }
 
+/// Peer relays reached at another address than the one they publish.
+///
+/// Relays behind one NAT (one public address, a port each) can't reach
+/// each other at their public addresses: a router that reflects the
+/// packet back in rewrites its source, and a relay knows a peer by the
+/// address the server list gives it. Each route names a peer's public
+/// address and the address it is reached at here; datagrams to the peer go
+/// to the local address, and datagrams from the local address count as
+/// from the public one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LocalRoutes {
+    out: HashMap<SocketAddr, SocketAddr>,
+    back: HashMap<SocketAddr, SocketAddr>,
+}
+
+impl LocalRoutes {
+    /// Routes from `(public, local)` pairs.
+    pub fn new(pairs: impl IntoIterator<Item = (SocketAddr, SocketAddr)>) -> Self {
+        let mut r = Self::default();
+        for (public, local) in pairs {
+            r.out.insert(public, local);
+            r.back.insert(local, public);
+        }
+        r
+    }
+
+    /// Parse `PUBLIC=LOCAL` (two socket addresses).
+    pub fn parse(s: &str) -> Option<(SocketAddr, SocketAddr)> {
+        let (public, local) = s.split_once('=')?;
+        Some((public.trim().parse().ok()?, local.trim().parse().ok()?))
+    }
+
+    /// Where a datagram for `public` goes.
+    pub fn to(&self, public: SocketAddr) -> SocketAddr {
+        self.out.get(&public).copied().unwrap_or(public)
+    }
+
+    /// Whom a datagram from `seen` came from.
+    pub fn from(&self, seen: SocketAddr) -> SocketAddr {
+        self.back.get(&seen).copied().unwrap_or(seen)
+    }
+
+    /// No routes.
+    pub fn is_empty(&self) -> bool {
+        self.out.is_empty()
+    }
+}
+
 /// Run a relay on a UDP socket until the socket fails.
 pub async fn serve(relay: Arc<Mutex<Relay>>, socket: tokio::net::UdpSocket) -> std::io::Result<()> {
+    serve_routed(relay, socket, LocalRoutes::default()).await
+}
+
+/// [`serve`], reaching some peers at local addresses ([`LocalRoutes`]).
+pub async fn serve_routed(
+    relay: Arc<Mutex<Relay>>,
+    socket: tokio::net::UdpSocket,
+    routes: LocalRoutes,
+) -> std::io::Result<()> {
     let mut buf = vec![0u8; 2048];
     let now = || {
         std::time::SystemTime::now()
@@ -971,7 +1028,7 @@ pub async fn serve(relay: Arc<Mutex<Relay>>, socket: tokio::net::UdpSocket) -> s
         let out = tokio::select! {
             got = socket.recv_from(&mut buf) => {
                 let (n, from) = got?;
-                relay.lock().await.handle(from, &buf[..n], now())
+                relay.lock().await.handle(routes.from(from), &buf[..n], now())
             }
             _ = tick.tick() => relay.lock().await.peer_upkeep(now()),
             _ = bundles.tick() => {
@@ -980,7 +1037,7 @@ pub async fn serve(relay: Arc<Mutex<Relay>>, socket: tokio::net::UdpSocket) -> s
             }
         };
         for (to, dg) in out {
-            socket.send_to(&dg, to).await?;
+            socket.send_to(&dg, routes.to(to)).await?;
         }
     }
 }

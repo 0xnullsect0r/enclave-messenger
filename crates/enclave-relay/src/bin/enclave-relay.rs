@@ -17,7 +17,7 @@
 
 use enclave_relay::keys::RelayKeys;
 use enclave_relay::ledger::RedbSpent;
-use enclave_relay::{Descriptor, Relay, serve};
+use enclave_relay::{Descriptor, LocalRoutes, Relay, serve, serve_routed};
 use enclave_service::config::{ConfigError, flag, hex, unhex};
 use serde::Deserialize;
 use std::net::SocketAddr;
@@ -58,6 +58,11 @@ struct RelaySection {
     foundation_key: Option<PathBuf>,
     /// Proof-of-work effort a ticket costs (`enclave_relay::TICKET_EFFORT`).
     ticket_effort: u32,
+    /// Peer relays behind the same NAT as this one, as `PUBLIC=LOCAL`:
+    /// reached at LOCAL, known by PUBLIC (`enclave_relay::LocalRoutes`).
+    /// This relay's own entry is skipped, so every relay of one site can
+    /// share the list.
+    local_routes: Vec<String>,
 }
 
 impl Default for RelaySection {
@@ -73,6 +78,7 @@ impl Default for RelaySection {
             server_list: None,
             foundation_key: None,
             ticket_effort: enclave_relay::TICKET_EFFORT,
+            local_routes: Vec::new(),
         }
     }
 }
@@ -87,7 +93,27 @@ fn load_config(args: &[String]) -> Result<FileConfig, String> {
     if cfg.relay.family.is_empty() {
         return Err("set relay.family (the operator family of this relay)".into());
     }
+    if let Some(bad) = cfg
+        .relay
+        .local_routes
+        .iter()
+        .find(|r| LocalRoutes::parse(r).is_none())
+    {
+        return Err(format!("relay.local_routes: {bad:?} isn't PUBLIC=LOCAL"));
+    }
     Ok(cfg)
+}
+
+/// The configured local routes, without this relay's own.
+fn local_routes(cfg: &FileConfig) -> LocalRoutes {
+    let me = cfg.relay.public_addr.unwrap_or(cfg.relay.listen);
+    LocalRoutes::new(
+        cfg.relay
+            .local_routes
+            .iter()
+            .filter_map(|r| LocalRoutes::parse(r))
+            .filter(|(public, _)| *public != me),
+    )
 }
 
 fn now() -> u64 {
@@ -270,6 +296,13 @@ async fn run(args: &[String]) -> Result<(), String> {
         cfg.relay.listen
     );
     let relay = Arc::new(Mutex::new(relay));
+    let routes = local_routes(&cfg);
+    if !routes.is_empty() {
+        eprintln!(
+            "enclave-relay: reaching {} peer(s) at local addresses",
+            cfg.relay.local_routes.len()
+        );
+    }
     // The relays in the server list, as peers.
     if let (Some(list), Some(key)) = (
         cfg.relay.server_list.clone(),
@@ -277,7 +310,14 @@ async fn run(args: &[String]) -> Result<(), String> {
     ) {
         let relay = Arc::clone(&relay);
         let me = desc.id;
-        tokio::spawn(peer_from_list(relay, list, key, me, configured));
+        tokio::spawn(peer_from_list(
+            relay,
+            list,
+            key,
+            me,
+            configured,
+            routes.clone(),
+        ));
     }
     // Every 30 s: the heartbeat; ticket keys at midnight UTC; expiry.
     {
@@ -305,7 +345,7 @@ async fn run(args: &[String]) -> Result<(), String> {
         });
     }
     tokio::select! {
-        r = serve(relay, socket) => r.map_err(|e| e.to_string()),
+        r = serve_routed(relay, socket, routes) => r.map_err(|e| e.to_string()),
         _ = shutdown_signal() => {
             eprintln!("enclave-relay: stopped");
             Ok(())
@@ -323,6 +363,7 @@ async fn peer_from_list(
     key: PathBuf,
     me: [u8; 16],
     configured: Vec<Descriptor>,
+    routes: LocalRoutes,
 ) {
     let mut seen: Option<(std::time::SystemTime, u64)> = None;
     let mut tick = tokio::time::interval(Duration::from_secs(60));
@@ -358,7 +399,7 @@ async fn peer_from_list(
             let Ok(addr) = r.addr.parse::<SocketAddr>() else {
                 continue;
             };
-            let kem = match fetch_descriptor(addr).await {
+            let kem = match fetch_descriptor(routes.to(addr)).await {
                 Ok(d)
                     if d.identity == r.identity && d.addr == r.addr && d.verify(now()).is_ok() =>
                 {

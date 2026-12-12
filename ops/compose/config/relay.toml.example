@@ -12,3 +12,7 @@ foundation_key = "/etc/enclave/foundation/foundation.pub"
 # Other relays' descriptors (hex, from `enclave-relay show-descriptor`),
 # besides the list's; their links stay classical.
 peers = []
+# Relays that share this one's public IP (one NAT, a port each) can't reach
+# each other at their public addresses; give each as PUBLIC=LOCAL. This
+# relay's own entry is skipped, so one site's relays can share the list.
+# local_routes = ["203.0.113.5:51821=10.0.0.21:51820", "203.0.113.5:51822=10.0.0.22:51820"]

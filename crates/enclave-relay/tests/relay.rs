@@ -8,7 +8,9 @@ use enclave_calls::signal::{self, Answer, CALLEE, CALLER, Media, Offer, Route};
 use enclave_calls::ticket;
 use enclave_calls::wg::ClientLink;
 use enclave_crypto::rng::HedgedRng;
-use enclave_relay::{P_MEDIA, Relay, join_payload, serve, ticket_datagrams, ticket_reply};
+use enclave_relay::{
+    LocalRoutes, P_MEDIA, Relay, join_payload, serve_routed, ticket_datagrams, ticket_reply,
+};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -262,6 +264,19 @@ fn tickets_cost_their_proof_of_work() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn udp_loopback_call() {
+    loopback_call(false).await;
+}
+
+/// Two relays behind one NAT: they publish addresses on one public IP
+/// (here unroutable TEST-NET ones) that they can't reach each other at,
+/// and peer over their local addresses instead (`LocalRoutes`). The
+/// clients' joins name the public addresses, as the server list does.
+#[tokio::test(flavor = "multi_thread")]
+async fn relays_behind_one_nat_peer_over_local_routes() {
+    loopback_call(true).await;
+}
+
+async fn loopback_call(behind_nat: bool) {
     let mut rng = HedgedRng::new().unwrap();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -270,7 +285,14 @@ async fn udp_loopback_call() {
     let day = (now / 86_400) as u32;
     let sa = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let sb = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    let (ra_addr, rb_addr) = (sa.local_addr().unwrap(), sb.local_addr().unwrap());
+    let (la_addr, lb_addr) = (sa.local_addr().unwrap(), sb.local_addr().unwrap());
+    // What each relay publishes, and the routes each takes to the other.
+    let (ra_addr, rb_addr, routes) = if behind_nat {
+        let (pa, pb) = (addr("192.0.2.7:51821"), addr("192.0.2.7:51822"));
+        (pa, pb, LocalRoutes::new([(pa, la_addr), (pb, lb_addr)]))
+    } else {
+        (la_addr, lb_addr, LocalRoutes::default())
+    };
     let ra = Arc::new(Mutex::new(
         Relay::new([0xA; 16], "a", ra_addr, day).unwrap(),
     ));
@@ -289,16 +311,18 @@ async fn udp_loopback_call() {
         ra.lock().await.ticket_key().clone(),
         rb.lock().await.ticket_key().clone(),
     );
-    tokio::spawn(serve(Arc::clone(&ra), sa));
-    tokio::spawn(serve(Arc::clone(&rb), sb));
+    tokio::spawn(serve_routed(Arc::clone(&ra), sa, routes.clone()));
+    tokio::spawn(serve_routed(Arc::clone(&rb), sb, routes));
 
     let pending = signal::offer(Media::Audio, Route::Relay, vec![], now, &mut rng).unwrap();
     let (ans, kb) = signal::answer(pending.offer(), vec![], b"c", now, &mut rng).unwrap();
     let ka = pending.finish(&ans, b"c", now).unwrap();
     let ca = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let cb = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    ca.connect(ra_addr).await.unwrap();
-    cb.connect(rb_addr).await.unwrap();
+    // Clients reach their relay at its socket (from outside, the NAT's
+    // forward does this).
+    ca.connect(la_addr).await.unwrap();
+    cb.connect(lb_addr).await.unwrap();
     let mut buf = vec![0u8; 2048];
 
     // Tickets over UDP, then a WireGuard link to each relay.
