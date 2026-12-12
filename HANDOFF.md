@@ -1,4 +1,4 @@
-# Handoff: where Enclave stands (2026-12-10, evening)
+# Handoff: where Enclave stands (2026-12-12)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode sessions
 ("Enclave", last run 2026-12-04, and the 2026-11-24 sessions), ZCode's project notes
@@ -15,6 +15,56 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   `ghcr.io/0xnullsect0r/enclave-server:latest` with an auto-updater container (it follows each
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
+
+## 2026-12-12 (Claude Code, early, UTC): private-route calls work: relays B and C
+- **Why calls still failed:** the private route needs relays in *two* families other than the
+  home server's (caller's relay: neither home's family; callee's: not its home's, not the caller
+  relay's). The only relay was the stack's own (family nullsect0r). Ari's decision: the builder
+  picks the operator. Done: **two more relays, own keys, own hosts, families `nullsect0r-relay-b`
+  and `nullsect0r-relay-c`** (operator still "nullsect0r": they are Ari's; independent in machine
+  and keys only. Replace or add real second operators when someone joins; the registrar spec is
+  where they go).
+  - B: LXC traccar 10.83.6.29, public 23.161.184.9:**51821**; C: LXC pelican 10.83.6.6, public
+    23.161.184.9:**51822**. Each: `/opt/enclave-relay/{relay.toml,keys,data,foundation}`,
+    container `enclave-relay` (`--network host`, read-only, cap-drop ALL, restart unless-stopped,
+    no healthcheck: distroless has no shell for `--health-cmd`; recreate with
+    `/opt/enclave-relay/setup.sh b 51821` / `c 51822`). Image `enclave-server:relay-f11cc98` (built on
+    AriPC: the release image with this branch's enclave-relay); **switch to the release image once
+    0.2.7 ships** (edit IMG in setup.sh, re-run). Keys backed up to AriPC
+    `~/enclave-relay-keys-backup/` (0600).
+  - They peer over the LAN: every relay of the site shares 23.161.184.9 and pfSense's reflection
+    rewrites sources, so `[relay] local_routes` (f11cc98, `PUBLIC=LOCAL`) maps each peer's public
+    address to its LAN one.
+  - Signed list: `/root/enclave-stack/config/registrar-spec.toml` lists `relay-b.bin` and
+    `relay-c.bin` (in `foundation/`, copied once; the registrar keeps a listed relay's entry when its
+    2-day descriptor goes stale). List **79** has 3 relays. B and C fetch the list every 10 min
+    (`/etc/cron.d/enclave-relay`) from the registrar, now published on the LAN only
+    (`10.83.6.32:7451`, compose.override.yml; GET `/registrar/v1/list`, the same signed bytes the
+    front serves). Backup of .env/override/specs: `/root/enclave-backups/pre-relays-bc-20261212T034156Z`.
+  - pfSense: WAN UDP 51821 → 10.83.6.29, 51822 → 10.83.6.6 + pass rules (backup
+    `/root/config-pre-enclave-relays-bc-20261212T034040.xml`; script `/root/add-enclave-relays-bc.php`;
+    `filter_configure_sync()` errors from a php CLI, run `/etc/rc.filter_configure_sync`).
+- **Verified live:** Phone A (AriPC emulator, 0.2.6) called Alice (laptop emulator, 0.2.5, outside
+  network) on the **private route**: rang, answered, same check words, ran 1 min. tcpdump: relay B
+  saw only Alice's public IP, relay C only Phone A (via reflection), B↔C carried the media (~40
+  pkt/s each way). Screenshots and recordings in AriPC `~/enclave-call-evidence/`
+  (`private-route-call-side-by-side.mp4`). Not re-run today: Call directly (the laptop dropped off).
+- Clients take the new list at their next daily refresh (once per UTC day, after Tor is up; a
+  refresh set aside by taps waits ~100 rounds). Until then they still say "Couldn't find a private
+  route". Emulator trick: `adb root`, write `20798 20798` (yesterday) to
+  `files/profile/daily.txt`, restart the app.
+- **Bug found and fixed (4837f18, unreleased):** call signalling never counted toward the token
+  refill, so a pair that mostly calls runs out of write tokens (Phone B: "no write tokens left for
+  this contact" on Answer; deadlocked: A never refills because its counter stays low). Phone A/B
+  on AriPC are in that state now; use a fresh pair (Phone A ↔ Alice are contacts now).
+- Other findings, not fixed: a text from Phone A to B (20:09 local) never left "sent" in 30 min;
+  A's window wouldn't switch conversations until the app restarted; both phones log "server
+  descriptor: not the descriptor the server's log commits to" at the daily refresh; the first
+  StartCall after Tor came up took 115 s, so the offer outlived the ring and showed as missed.
+- Left: tag 0.2.7 (local routes, the token fix, 5da1c87's hang-up fix) when Play's alpha review
+  allows a new build; then move B and C to the release image. The stack's relay A reads the stale
+  `foundation/server-list.bin` (seq 1, expires about 2027-01-20) for peers; it isn't needed for
+  the private route between nullsect0r homes, but point it at the live list before then.
 
 ## 2026-12-11 (Claude Code, morning): calls work, v0.2.6, Play closed test in review
 - **Calls never connected on the live service**, for two reasons, both fixed:
