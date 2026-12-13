@@ -83,6 +83,11 @@
     <color type="primary" scheme_preference="dark">#111412</color>
   </branding>
   <releases>
+    <release version="0.2.7" date="2026-12-13">
+      <description>
+        <p>Unlocking with your Enclave PIN or fingerprint takes about a second. On phones, tapping a message's text selects it, with reactions, reply, forward, edit and delete on screen, and calls have a speaker button. Photos, files and linking a new device are much faster: their pieces travel several at once. Private-route calls connect, hanging up ends a call at once, adding someone by username works again, screens fit small phones and large text, and Tor is updated with its security fixes.</p>
+      </description>
+    </release>
     <release version="0.2.6" date="2026-12-11">
       <description>
         <p>An Enclave PIN of 4 or 6 digits on a dial pad replaces the passphrase, with fingerprint or face unlock first where the device has it. Tor connects through networks that block it with meek, and says sooner when it is blocked. Starting is faster, slow actions say what they are doing, and the home screen says what helps when Tor can't connect.</p>
