@@ -181,7 +181,7 @@ async fn probe(args: &[String]) -> R<()> {
     use std::io::Write as _;
     let state = PathBuf::from(flag(args, "--state").ok_or("missing --state")?);
     std::fs::create_dir_all(&state).map_err(e)?;
-    let (server, route, foundation, _list) = resolve(args)?;
+    let (server, route, foundation, list) = resolve(args)?;
     let (transport, _tord) = net::transport(server, route, flag(args, "--tord"), &state).await?;
     let memory = Options {
         path: None,
@@ -206,7 +206,14 @@ async fn probe(args: &[String]) -> R<()> {
     }
     let mut phone = n.finish().await.map_err(|x| format!("the account: {x}"))?;
     phone.set_foundation(foundation).map_err(e)?;
+    // As a phone has it: the list's log pins with it.
+    let _ = phone.offer_server_list(&list);
     eprintln!("enclave-review probe: linked as \"{}\"", phone.name());
+    let account = phone.card().root;
+    match phone.kt_check(&server, &account).await {
+        Ok(what) => eprintln!("enclave-review probe: the account in the log: {what}"),
+        Err(err) => eprintln!("enclave-review probe: the account in the log: {err}"),
+    }
     let sam = phone
         .contacts()
         .into_iter()
@@ -337,6 +344,8 @@ struct Bot {
     failing: u32,
     /// When Sam last topped up the account's write tokens.
     topped_up: Option<std::time::Instant>,
+    /// Greetings Sam held at the last round.
+    sam_held: usize,
 }
 
 impl Bot {
@@ -418,6 +427,7 @@ impl Bot {
             answered: HashMap::new(),
             failing: 0,
             topped_up: None,
+            sam_held: 0,
         }
     }
 
@@ -430,6 +440,24 @@ impl Bot {
         }
         match self.sam.sync().await {
             Ok(events) => {
+                // What Sam gets (kinds only: who wrote what stays out of
+                // the log), and greetings it holds back.
+                let held = self.sam.held_greetings();
+                if !events.is_empty() || held.0 != self.sam_held {
+                    let kinds: Vec<String> = events
+                        .iter()
+                        .map(|ev| {
+                            let d = format!("{ev:?}");
+                            d.split([' ', '(', '{']).next().unwrap_or("").to_string()
+                        })
+                        .collect();
+                    eprintln!(
+                        "enclave-review: Sam's sync: {kinds:?}, {} greetings held (next look {:?})",
+                        held.0,
+                        held.1.map(|t| t.saturating_sub(unix_now()))
+                    );
+                    self.sam_held = held.0;
+                }
                 for ev in events {
                     self.sam_answers(ev).await;
                 }
@@ -1001,6 +1029,28 @@ mod tests {
                 .find(|c| c.name == SAM_NAME)
                 .unwrap();
             phone.send_text(&sam.root, "hello again").await.unwrap();
+            // Past the cap too (the oldest reviewer's device went first):
+            // Sam answers the new one.
+            let mut answered = false;
+            for _ in 0..30 {
+                bot.tick().await;
+                for ev in phone.sync().await.unwrap() {
+                    if let Event::Message { message, .. } = ev
+                        && !message.outgoing
+                    {
+                        answered = true;
+                    }
+                }
+                if answered {
+                    break;
+                }
+            }
+            assert!(
+                answered,
+                "Sam answered reviewer {} ({} devices)",
+                held.len(),
+                bot.account.devices().len()
+            );
         }
         // A top-up is shared by the account's devices: MIN_TOKENS is when it
         // comes, not a floor. Each reviewer gets half of what is held.

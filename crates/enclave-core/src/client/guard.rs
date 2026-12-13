@@ -36,6 +36,12 @@ pub(crate) const NS_HELD: &str = "held-requests";
 const NS_VETOES: &str = "vetoes";
 /// How often held greetings and our own manifest are re-checked.
 const RECHECK_SECS: u64 = 600;
+/// When a greeting naming a manifest the server's log doesn't have yet is
+/// looked at again. Logs gather changes for seconds (`batch_secs`), and a
+/// device just linked greets its account's contacts at once: at
+/// [`RECHECK_SECS`] the App Review bot's contact answered a new device
+/// ten minutes late.
+pub(crate) const UNLOGGED_RECHECK_SECS: u64 = 30;
 /// `NS_PROFILE` key of a restore no device co-signed: `u64 since ‖ u32 len ‖
 /// the backup's manifest ‖ the signed manifest it replaced on the server`.
 /// The backup's is what the account's devices (and so contacts) held; the
@@ -212,6 +218,90 @@ impl Client {
         Ok(Some(value))
     }
 
+    /// Diagnostics: whether `server`'s log holds `root`'s current manifest
+    /// and attestations, and if not, why (what [`Judgement::Unlogged`]
+    /// doesn't say). For operators' probes, not for deciding anything.
+    pub async fn kt_check(&mut self, server: &ServerId, root: &[u8; 64]) -> Result<String> {
+        let now = self.now();
+        let Some(info) = self.kt.as_ref().and_then(|p| p.by_server(server)).cloned() else {
+            return Ok("no log pinned for this server".into());
+        };
+        let witnesses = self
+            .kt
+            .as_ref()
+            .map(|p| p.witnesses.clone())
+            .ok_or(CoreError::NotFound)?;
+        let key = manifest_key(root);
+        let reply = self
+            .rpc
+            .dir_get(
+                server,
+                DirKind::Username,
+                DirAction::Get,
+                enclave_rpc::api::account_lookup_key(&key),
+                [0; 32],
+                now,
+                &mut self.rng,
+            )
+            .await?;
+        let Ok(reply) = enclave_kt::LookupReply::decode(&reply) else {
+            return Ok("the log's answer doesn't decode".into());
+        };
+        let mut tail = [0u8; 31];
+        tail.copy_from_slice(&key[1..]);
+        let value = match enclave_kt::verify_label_lookup(
+            &witnesses,
+            &info.head_key,
+            &info.operator,
+            &info.vrf_public,
+            &reply.head,
+            &enclave_kt::account_label(&tail),
+            reply.proof,
+            now,
+        ) {
+            Ok((v, _)) => v,
+            Err(e) => {
+                return Ok(format!(
+                    "the log's answer doesn't verify: {e} ({} witnesses pinned, {} needed; operators {:?}, the server's {:?})",
+                    witnesses.witnesses.len(),
+                    witnesses.threshold,
+                    witnesses
+                        .witnesses
+                        .iter()
+                        .map(|w| w.2.clone())
+                        .collect::<Vec<_>>(),
+                    info.operator
+                ));
+            }
+        };
+        let mb = self
+            .rpc
+            .dir_get(
+                server,
+                DirKind::Manifest,
+                DirAction::Get,
+                key,
+                [0; 32],
+                now,
+                &mut self.rng,
+            )
+            .await?;
+        let signed = SignedManifest::from_bytes(&mb)?;
+        let (_, raw) = self.fetch_attestations(server, root, now).await?;
+        let want = enclave_kt::account_record(&signed.to_bytes(), &raw);
+        Ok(if value.is_empty() {
+            "the log has no record for the account".into()
+        } else if value == want {
+            "logged: the log's record matches the manifest and attestations".into()
+        } else {
+            format!(
+                "the log's record ({} bytes) isn't the manifest and attestations served now ({} bytes)",
+                value.len(),
+                want.len()
+            )
+        })
+    }
+
     /// The attestations about `root`'s manifest changes on `server`, and
     /// the list as served (empty when there is none).
     async fn fetch_attestations(
@@ -293,6 +383,17 @@ impl Client {
         let v = [&next.to_be_bytes()[..], env].concat();
         self.store.put(NS_HELD, rid, &v, &mut self.rng)?;
         Ok(())
+    }
+
+    /// Greetings held (a manifest change waiting for its guard or the
+    /// server's log), and the soonest next look at one (Unix seconds).
+    pub fn held_greetings(&self) -> (usize, Option<u64>) {
+        let held = self.store.scan(NS_HELD).unwrap_or_default();
+        let next = held
+            .iter()
+            .filter_map(|(_, v)| Some(u64::from_be_bytes(v.get(..8)?.try_into().ok()?)))
+            .min();
+        (held.len(), next)
     }
 
     /// Re-run held greetings that are due for another look.

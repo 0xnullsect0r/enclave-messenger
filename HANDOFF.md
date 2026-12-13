@@ -1,4 +1,4 @@
-# Handoff: where Enclave stands (2026-12-12)
+# Handoff: where Enclave stands (2026-12-13)
 
 Written for the next agent (Jarvis / Claude Code). Rebuilt from the ZCode sessions
 ("Enclave", last run 2026-12-04, and the 2026-11-24 sessions), ZCode's project notes
@@ -15,6 +15,56 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   `ghcr.io/0xnullsect0r/enclave-server:latest` with an auto-updater container (it follows each
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
+
+## 2026-12-13 (Claude Code): fast PIN unlock, review bot end to end, witness B
+- **Main was red** since 1dc7e5a (owned_ttf_parser 0.25.3 made a field ab_glyph 0.2.32 used
+  private): 0389c82 takes ab_glyph 0.2.33 (both lockfiles, vet exemptions).
+- **Enclave PIN unlock** (30a4b98): it ran Argon2id twice (lock.bin's emergency check, then the
+  store) at the desktop's 1 GiB on phones too: 7.3 s / 6.7 s on the emulator. Now the store is tried
+  first (the emergency PIN only checked when that fails; it still erases), and phones use
+  `MOBILE_DEFAULT` (256 MiB, as 02-cryptography §9 always said; `PIN_PARAMS` in engine.rs). An
+  old phone profile is rewrapped once at its next unlock (`retune_pin`; measured: first unlock
+  4.5 s incl. a 0.7 s rewrap, then under the vault's slow-command threshold). Test
+  `the_emergency_pin_erases_a_closed_profile`.
+- **Files over Tor** (3b05463, 8ea8b03): every blob upload and download went one chunk at a time.
+  `Rpc::blob_put_many` / `blob_get_many` (24 in flight, retries; a re-sent chunk found already
+  stored counts as done) replace the loops at every caller (attachments with RT-17 decoys in the
+  same batch, link package, history, stickers, stories, profile…). The review link went 302 s → 60–75 s.
+- **Review bot, live** (https://review.enclave.aricummings.com): verified end to end with
+  `enclave-review probe` + the page (code 10 s; page answers "under way" at 50 s: PAGE_WAIT was
+  90 s = NPM's 504; linked ~65 s; Sam answered the new device 84 s later). Fixed on the way:
+  - The account ran out of write tokens for Sam (each link hands half to the reviewer's device):
+    Sam now tops it up (`Client::give_tokens`, `MIN_TOKENS` 40, sized by device count).
+  - **Witness quorum could never be met:** the list needs 1 witness cosignature from an operator
+    other than the server's, and the only witness was nullsect0r's own. Every KT proof failed:
+    contacts held new devices' greetings forever (Unlogged) and phones logged "not the descriptor
+    the server's log commits to". Ari chose a stopgap: **witness B** on traccar (10.83.6.29:7447,
+    operator/family `nullsect0r-witness-b`, `/opt/enclave-witness`, container `enclave-witness`,
+    image `enclave-server:relay-f11cc98`, list from the relay's 10-min cron; key backed up to
+    AriPC `~/enclave-relay-keys-backup/witness-b-keys.tgz`). In `registrar-spec.toml`
+    (`witness = [.../witness-b.bin]`) and the server's `[kt] witnesses`. List **85** has 2
+    witnesses. Backups `/root/enclave-backups/pre-witness-b-20261213T091618Z`. Replace with a real
+    second operator's witness when one joins (don't lower the clients' floor of 1: Ari's call).
+  - Held greetings whose manifest isn't logged yet are looked at again after 30 s, not 600 s.
+  - **Core bug, every user:** a message is sealed to the first 5 of the sender's sessions with
+    an account (`MAX_DEVICES`, by device id). A greeting from a newly linked device moved the
+    contact to the newest manifest, so the removal notice that came after applied nothing and
+    sessions with removed devices stayed: past 5, a random device missed every message (the
+    review test failed 3 of 4 runs). A greeting that updates a contact's manifest now drops
+    sessions with devices it no longer lists.
+  - Diagnostics: `Client::kt_check` (why a log proof fails; the probe prints it),
+    `Client::held_greetings`; the bot logs Sam's event kinds and answers.
+- **The stack's main onion** hadn't published properly since 0.2.6 went live (descriptor uploads
+  all timed out; never "Running"). Same stale-arti-state fix as push-onion: fresh state keeping
+  `ks_hs_id` (address unchanged); Running in 5 s. Backup `/root/enclave-backups/onion-data-20261213T065130Z.tgz`.
+  A fresh Tor client's *first* onion connect still sometimes misses the 30 s budget (the app retries).
+- Review service image: `enclave-server:review-<commit>` built on AriPC and `docker load`ed
+  (compose.override.yml `image:`); drop the line once 0.2.7 ships.
+- **AriPC can build the Android APK now** (NDK 28.2, cargo-ndk, x86_64 target):
+  `~/enclave-emu-aripc/build-x86.sh [ROOT] [OUT]`, `ui.py`/`pin.sh`/`unlock-time.sh` for AVD
+  `enclave-pin` (emulator-5560, account "PinTimer", PIN 246810). The laptop dropped off again.
+- Left: tag 0.2.7 (everything above that's client-side, plus 12-12's) when Play allows; the probe
+  only, not a real phone, checked the review flow.
 
 ## 2026-12-12 (Claude Code, early, UTC): private-route calls work: relays B and C
 - **Why calls still failed:** the private route needs relays in *two* families other than the

@@ -1960,9 +1960,16 @@ impl Client {
                             guard::Judgement::Vetoed => {
                                 return Err(ProtoError::BadSignature.into());
                             }
-                            // Held until the server's log has it.
+                            // Held until the server's log has it: a
+                            // device just linked writes before the log's next
+                            // epoch (seconds), so it is looked at again soon.
                             guard::Judgement::Unlogged => {
-                                self.hold_request(&rid, env, now + 600, now)?;
+                                self.hold_request(
+                                    &rid,
+                                    env,
+                                    now + guard::UNLOGGED_RECHECK_SECS,
+                                    now,
+                                )?;
                                 return Ok(None);
                             }
                         }
@@ -2114,6 +2121,13 @@ impl Client {
                 // each other at once.
                 if resp.manifest.version > c.manifest.version {
                     c.manifest = resp.manifest.clone();
+                    // Devices it no longer lists (one removed to make room
+                    // for this one) lose their sessions now: the notice of
+                    // that removal, coming after, finds nothing newer to
+                    // apply, and a stale session takes one of an envelope's
+                    // five device slots, so a device could miss every
+                    // message (seen with the App Review account at its cap).
+                    self.drop_sessions(&root, &c.manifest)?;
                 }
                 c.server = server;
                 c.inbox = Some(inbox);

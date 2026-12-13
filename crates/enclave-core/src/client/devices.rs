@@ -118,7 +118,7 @@ impl Client {
     }
 
     /// Delete sessions with devices of `root` that `m` no longer lists.
-    fn drop_sessions(&mut self, root: &[u8; 64], m: &Manifest) -> Result<()> {
+    pub(crate) fn drop_sessions(&mut self, root: &[u8; 64], m: &Manifest) -> Result<()> {
         let gone: Vec<[u8; 16]> = self
             .sessions
             .keys()
