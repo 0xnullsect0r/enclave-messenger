@@ -1179,11 +1179,26 @@ component SheetFrame inherits Rectangle {
     // Where the body is scrolled (0px: at its top). Two-way, so tests and
     // screenshots can position a sheet's content.
     in-out property <length> scroll-offset;
+    // True when a field in the sheet takes the focus itself on opening.
+    in property <bool> field-focused;
     callback close();
     background: #0000008c;
     accessible-role: groupbox;
     accessible-label: root.title;
     TouchArea { clicked => { root.close(); } }
+    // Escape closes the sheet (keys a field doesn't take come up here).
+    // It takes the focus when the sheet opens, after its content has
+    // started, so a sheet whose field focuses itself says so here.
+    keys := FocusScope {
+        focus-on-click: false;
+        init => { if !root.field-focused { self.focus(); } }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            reject
+        }
     card := Rectangle {
         width: min(root.width - 2 * Tokens.space-m, root.max-card-width);
         // As tall as its content, up to the window; beyond that the body
@@ -1220,6 +1235,7 @@ component SheetFrame inherits Rectangle {
                 }
             }
         }
+    }
     }
 }
 
@@ -3700,11 +3716,12 @@ export component AppWindow inherits Window {
 
         if root.sheet == Sheet.add: SheetFrame {
             title: @tr("Add someone");
+            field-focused: root.wide;
             close => { root.sheet = Sheet.none; }
             Secondary { text: root.usernames ? @tr("Paste the invite link they sent you, or type their username.") : @tr("Paste the invite link they sent you."); }
             HorizontalLayout {
                 spacing: Tokens.space-s;
-                Field { placeholder: root.usernames ? @tr("enclave:add#…  or  @name@server") : @tr("enclave:add#…"); mono: true; text <=> root.add-link; horizontal-stretch: 1; }
+                Field { placeholder: root.usernames ? @tr("enclave:add#…  or  @name@server") : @tr("enclave:add#…"); mono: true; text <=> root.add-link; horizontal-stretch: 1; init => { if root.wide { self.focus(); } } }
                 if root.can-scan: QuietButton { text: @tr("Scan"); outlined: true; accessible-label: @tr("Scan their invite code with the camera"); clicked => { root.scan(1); } }
             }
             Field { placeholder: @tr("Say hello (optional)"); text <=> root.add-text; }
