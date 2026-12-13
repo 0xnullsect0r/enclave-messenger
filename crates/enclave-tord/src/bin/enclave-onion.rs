@@ -207,8 +207,7 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
     let open = Arc::new(tokio::sync::Semaphore::new(max_streams));
     let mut streams = Box::pin(tor_hsservice::handle_rend_requests(rend));
     while let Some(req) = streams.next().await {
-        let begin_ok =
-            matches!(req.request(), IncomingStreamRequest::Begin(b) if b.port() == ONION_PORT);
+        let begin_ok = matches!(req.request(), IncomingStreamRequest::Begin(b) if b.port().get() == ONION_PORT);
         let forward = forward.clone();
         let permit = Arc::clone(&open).try_acquire_owned();
         tokio::spawn(async move {

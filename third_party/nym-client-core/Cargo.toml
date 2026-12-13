@@ -226,7 +226,7 @@ features = ["rustls-tls-webpki-roots"]
 default-features = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.getrandom03]
-version = "=0.3.3"
+version = "0.3.3"
 features = ["wasm_js"]
 package = "getrandom"
 
