@@ -32,7 +32,7 @@ audit-as-crates-io = true
 audit-as-crates-io = true
 
 [[exemptions.ab_glyph]]
-version = "0.2.32"
+version = "0.2.33"
 criteria = "safe-to-deploy"
 
 [[exemptions.ab_glyph_rasterizer]]
