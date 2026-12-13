@@ -4667,32 +4667,38 @@ export component AppWindow inherits Window {
             }
             HorizontalLayout {
                 alignment: center;
-                GridLayout {
+                code-grid := GridLayout {
+                    // Three columns; two on a phone with large text, where
+                    // three ran past the sheet.
+                    property <int> cols: !root.wide && Tokens.text-scale > 1.25 ? 2 : 3;
                     spacing-horizontal: Tokens.space-l;
                     spacing-vertical: Tokens.space-s;
                     for g[i] in root.code-groups: Code {
                         text: g;
-                        row: i / 3;
-                        col: mod(i, 3);
+                        row: i / code-grid.cols;
+                        col: mod(i, code-grid.cols);
                         accessible-label: @tr("Group {}: {}", (i + 1), g);
                     }
                 }
             }
             // The same code to read aloud on a call.
-            if root.code-words.length > 0: VerticalLayout {
+            if root.code-words.length > 0: code-words-box := VerticalLayout {
                 spacing: Tokens.space-xs;
                 Caption { text: @tr("Or read these words to each other:"); }
-                // Two rows of five, each word read on its own with its place
+                // Rows of as many as fit (five wide, four on a phone, two with
+                // large text), each word read on its own with its place
                 // (A-11).
-                for row in [0, 5]: HorizontalLayout {
+                property <int> cols: root.wide ? 5 : Tokens.text-scale > 1.25 ? 2 : 4;
+                for r in Math.ceil(10 / self.cols): HorizontalLayout {
                     alignment: start;
                     spacing: Tokens.space-s;
-                    for w[k] in [root.code-words[row], root.code-words[row + 1], root.code-words[row + 2], root.code-words[row + 3], root.code-words[row + 4]]: Text {
-                        text: w;
+                    for k in Math.min(code-words-box.cols, 10 - r * code-words-box.cols): Text {
+                        property <string> w: root.code-words[r * code-words-box.cols + k];
+                        text: self.w;
                         font-family: "Atkinson Hyperlegible Mono";
                         font-size: Tokens.type-body;
                         color: Tokens.text;
-                        accessible-label: @tr("Word {} of 10: {}", row + k + 1, w);
+                        accessible-label: @tr("Word {} of 10: {}", r * code-words-box.cols + k + 1, self.w);
                     }
                 }
                 HorizontalLayout {
