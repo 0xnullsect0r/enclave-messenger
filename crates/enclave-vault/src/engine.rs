@@ -1770,9 +1770,11 @@ pub async fn run_with(
                     std::process::exit(crate::RESTART);
                 }
                 // Now and then (the first tick too, and every tick while
-                // netd is silent): is Tor up (or blocked, so bridges may
+                // netd is silent or Tor is still starting: a local
+                // question, and Settings said "starting" for two minutes
+                // after Tor was up): is Tor up (or blocked, so bridges may
                 // help)?
-                if ticks == 1 || ticks.is_multiple_of(20) || e.netd_silent {
+                if ticks == 1 || ticks.is_multiple_of(20) || e.netd_silent || e.tor_state == 3 {
                     e.check_tor().await;
                     slow.part("tor");
                     e.push();
