@@ -216,12 +216,21 @@ async fn probe(args: &[String]) -> R<()> {
         .send_text(&sam.root, "Hello from the probe")
         .await
         .map_err(|x| format!("sending to Sam: {x}"))?;
-    loop_until(&mut phone, "answer from Sam", |ev| match ev {
-        Event::Message { root, message } if *root == sam.root && !message.outgoing => Some(()),
-        _ => None,
-    })
+    let asked = std::time::Instant::now();
+    loop_until_for(
+        &mut phone,
+        Duration::from_secs(600),
+        "answer from Sam",
+        |ev| match ev {
+            Event::Message { root, message } if *root == sam.root && !message.outgoing => Some(()),
+            _ => None,
+        },
+    )
     .await?;
-    eprintln!("enclave-review probe: Sam answered");
+    eprintln!(
+        "enclave-review probe: Sam answered after {} s",
+        asked.elapsed().as_secs()
+    );
     Ok(())
 }
 
@@ -510,8 +519,9 @@ impl Bot {
         self.answered.retain(|_, (h, _)| *h == hour);
         let reply = SAM_REPLIES[self.replies % SAM_REPLIES.len()];
         self.replies += 1;
-        if let Err(err) = self.sam.send_text(&root, reply).await {
-            eprintln!("enclave-review: Sam's answer: {err}");
+        match self.sam.send_text(&root, reply).await {
+            Ok(_) => eprintln!("enclave-review: Sam answered"),
+            Err(err) => eprintln!("enclave-review: Sam's answer: {err}"),
         }
     }
 
@@ -550,6 +560,16 @@ impl Bot {
 
 /// Sync `c` until `want` picks an event.
 async fn loop_until<T>(c: &mut Client, what: &str, want: impl Fn(&Event) -> Option<T>) -> R<T> {
+    loop_until_for(c, LINK_PATIENCE, what, want).await
+}
+
+/// [`loop_until`] with its own patience.
+async fn loop_until_for<T>(
+    c: &mut Client,
+    patience: Duration,
+    what: &str,
+    want: impl Fn(&Event) -> Option<T>,
+) -> R<T> {
     let start = std::time::Instant::now();
     loop {
         for ev in c.sync().await.map_err(e)? {
@@ -557,8 +577,8 @@ async fn loop_until<T>(c: &mut Client, what: &str, want: impl Fn(&Event) -> Opti
                 return Ok(t);
             }
         }
-        if start.elapsed() > LINK_PATIENCE {
-            return Err(format!("no {what} after {LINK_PATIENCE:?}"));
+        if start.elapsed() > patience {
+            return Err(format!("no {what} after {patience:?}"));
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
