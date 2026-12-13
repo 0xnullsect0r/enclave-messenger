@@ -1188,7 +1188,7 @@ component SheetFrame inherits Rectangle {
                 vertical-stretch: 1;
                 content-width: self.width;
                 content-height: inner.preferred-height;
-                viewport-y <=> root.scroll-offset;
+                content-y <=> root.scroll-offset;
                 inner := VerticalLayout {
                     x: 0;
                     y: 0;
@@ -2671,7 +2671,7 @@ export component AppWindow inherits Window {
                     }
                     if root.folders.length > 0 && root.search-query == "": Flickable {
                         height: Tokens.space-touch-target-min;
-                        viewport-width: chips.preferred-width;
+                        content-width: chips.preferred-width;
                         chips := HorizontalLayout {
                             spacing: Tokens.space-s;
                             Chip {
