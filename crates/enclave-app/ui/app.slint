@@ -611,11 +611,19 @@ component Bubble inherits HorizontalLayout {
                 color: root.msg.outgoing ? Tokens.on-bubble-out : Tokens.text;
                 wrap: word-wrap;
             }
-            if root.msg.text != "" && root.msg.poll-state == 0: StyledText {
-                text: root.selected ? root.msg.rich-revealed : root.msg.rich;
-                default-font-size: Tokens.type-body;
-                default-color: root.msg.outgoing ? Tokens.on-bubble-out : Tokens.text;
-                accessible-role: none;
+            // StyledText takes every press (for its links): a tap on the
+            // text, most of a bubble, never reached the bubble's TouchArea,
+            // so a message could only be selected by its margins.
+            if root.msg.text != "" && root.msg.poll-state == 0: Rectangle {
+                VerticalLayout {
+                    StyledText {
+                        text: root.selected ? root.msg.rich-revealed : root.msg.rich;
+                        default-font-size: Tokens.type-body;
+                        default-color: root.msg.outgoing ? Tokens.on-bubble-out : Tokens.text;
+                        accessible-role: none;
+                    }
+                }
+                TouchArea { clicked => { root.tapped(); } }
             }
             // The sender's preview of the link: shown as sent, nothing
             // fetched here.
@@ -3444,6 +3452,14 @@ export component AppWindow inherits Window {
                                 placeholder: root.editing-seq != "" ? @tr("Edit your message") : @tr("Message");
                                 text <=> root.draft;
                                 horizontal-stretch: 1;
+                                // Reply or Edit picked: write at once (on a phone the
+                                // keyboard comes up), not after another tap here.
+                                property <string> answering: root.reply-seq + "/" + root.editing-seq;
+                                changed answering => {
+                                    if root.reply-seq != "" || root.editing-seq != "" {
+                                        self.focus();
+                                    }
+                                }
                                 edited => {
                                     if root.current.kind == 0 && root.editing-seq == "" {
                                         root.draft-changed(root.current-id, root.draft != "");
