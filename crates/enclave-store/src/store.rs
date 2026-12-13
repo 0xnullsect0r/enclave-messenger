@@ -111,6 +111,14 @@ impl Store {
         open_master(&self.db, self.keystore.as_ref(), Some(passphrase)).is_ok()
     }
 
+    /// The Argon2id parameters of the passphrase, if there is one.
+    pub fn pw_params(&self) -> Option<PwParams> {
+        let r = self.db.begin_read().ok()?;
+        let t = r.open_table(META).ok()?;
+        let v = t.get("pwparams").ok()??;
+        decode_params(v.value())
+    }
+
     fn ns_tag(&self, ns: &str) -> [u8; 8] {
         let t: [u8; 32] = kmac256(&self.index[..], ns.as_bytes(), LABEL_NS);
         let mut o = [0u8; 8];

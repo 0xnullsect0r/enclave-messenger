@@ -629,6 +629,11 @@ impl Client {
         self.store.is_passphrase(passphrase.as_bytes())
     }
 
+    /// The Argon2id parameters of the passphrase, if there is one.
+    pub fn passphrase_params(&self) -> Option<enclave_crypto::pwhash::PwParams> {
+        self.store.pw_params()
+    }
+
     /// rewrapped.
     pub fn change_passphrase(
         &mut self,

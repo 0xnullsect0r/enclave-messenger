@@ -414,6 +414,64 @@ async fn sandboxed_vault_keeps_its_profile() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The emergency PIN on a profile closed behind its Enclave PIN: the store
+/// is tried first (one Argon2id run for the right PIN), and only a PIN that
+/// doesn't open it is checked against the emergency one, which erases.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_emergency_pin_erases_a_closed_profile() {
+    let addr = dev_server().await;
+    let dir = std::env::temp_dir().join(format!("enclave-vault-ep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let profile = dir.join("profile");
+    let (child, mut rd, mut wr) = start_vault(&dir, addr, &profile, "e1.sock").await;
+    let send = |c: Cmd| c.encode();
+    frame::write_frame(&mut wr, &send(Cmd::Create("Robin".into(), "2468".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| s.my_name == "Robin").await;
+    frame::write_frame(&mut wr, &send(Cmd::SetEmergencyPin("8642".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| s.status.starts_with("Emergency PIN set")).await;
+    frame::write_frame(&mut wr, &send(Cmd::Lock)).await.unwrap();
+    next_snapshot(&mut rd, |s| s.locked).await;
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("1111".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| {
+        s.locked && s.unlock_error.contains("isn't right")
+    })
+    .await;
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("2468".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| !s.locked && s.my_name == "Robin").await;
+    frame::write_frame(&mut wr, &send(Cmd::Lock)).await.unwrap();
+    next_snapshot(&mut rd, |s| s.locked).await;
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("8642".into())))
+        .await
+        .unwrap();
+    loop {
+        let body = tokio::time::timeout(Duration::from_secs(120), frame::read_frame(&mut rd))
+            .await
+            .unwrap()
+            .unwrap();
+        if matches!(
+            Out::decode(&body).unwrap(),
+            Out::Effect(enclave_ipc::Effect::Erased)
+        ) {
+            break;
+        }
+    }
+    let s = next_snapshot(&mut rd, |s| !s.locked).await;
+    assert!(s.my_name.is_empty(), "a new start");
+    drop(rd);
+    drop(wr);
+    let _ = tokio::task::spawn_blocking(move || child.wait_with_output()).await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A profile without a passphrase (a phone's, or a desktop's when none was
 /// set) opens again in the next vault, with no step: the window shows the
 /// account, not the welcome screen. Quitting and starting again forgot it

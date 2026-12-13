@@ -636,6 +636,16 @@ const TOR_BLOCKED: &str =
 /// is the app lock, no PIN needed.
 const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
+/// Argon2id for the Enclave PIN (or a passphrase) and the lock's PINs on
+/// this platform (`docs/02-cryptography.md` §9): 1 GiB and 4 passes on a
+/// computer, 256 MiB on a phone, where a gigabyte took seconds and risks
+/// the app being killed for its memory.
+const PIN_PARAMS: PwParams = if PHONE {
+    PwParams::MOBILE_DEFAULT
+} else {
+    PwParams::DESKTOP_DEFAULT
+};
+
 /// Tries to open the profile at start, a second apart, before saying it
 /// didn't open.
 const OPEN_TRIES: u32 = 20;
@@ -1849,9 +1859,8 @@ impl Engine {
                     path: Some(profile.join("profile.redb")),
                     keystore,
                     passphrase,
-                    // Argon2id, 1 GiB and 4 passes: seconds to unlock, slow
-                    // to guess.
-                    pw_params: PwParams::DESKTOP_DEFAULT,
+                    // Argon2id: about a second to unlock, slow to guess.
+                    pw_params: PIN_PARAMS,
                 }
             }
         }
@@ -3688,29 +3697,40 @@ impl Engine {
                     self.unlock_error = format!("Too many tries. Try again in {left} seconds.");
                     return;
                 }
-                if let Some(lf) = &self.lock {
-                    match lf.entered(&passphrase) {
-                        crate::lock::Entered::Emergency => {
-                            self.emergency_erase();
-                            return;
-                        }
-                        crate::lock::Entered::App if self.pin_locked => {
+                let entered = |lf: &Option<crate::lock::LockFile>| {
+                    lf.as_ref()
+                        .map_or(crate::lock::Entered::Neither, |l| l.entered(&passphrase))
+                };
+                if self.pin_locked {
+                    // The window's own lock: the app PIN or the emergency one.
+                    match entered(&self.lock) {
+                        crate::lock::Entered::Emergency => self.emergency_erase(),
+                        crate::lock::Entered::App => {
                             self.pin_locked = false;
                             self.locked = false;
                             self.right_unlock();
-                            return;
                         }
-                        _ => {}
+                        crate::lock::Entered::Neither => self.wrong_unlock("That PIN isn't right."),
                     }
-                }
-                if self.pin_locked {
-                    self.wrong_unlock("That PIN isn't right.");
                     return;
                 }
+                // The profile is closed: the store is tried first, so the
+                // right PIN costs one Argon2id run, not two. Only one that
+                // didn't open it is checked against the emergency PIN (which
+                // is never the profile's).
                 self.busy = true;
                 self.push();
-                match self.open_with(&passphrase) {
-                    Ok(()) => self.right_unlock(),
+                let opened = self.open_with(&passphrase);
+                if opened.is_err() && entered(&self.lock) == crate::lock::Entered::Emergency {
+                    self.busy = false;
+                    self.emergency_erase();
+                    return;
+                }
+                match opened {
+                    Ok(()) => {
+                        self.right_unlock();
+                        self.retune_pin(&passphrase);
+                    }
                     Err(CoreError::Store(enclave_store::StoreError::Crypto)) => {
                         let pin = self.lock.as_ref().is_some_and(|l| l.pin_len > 0);
                         self.wrong_unlock(if pin {
@@ -3763,7 +3783,7 @@ impl Engine {
                 let changed = self
                     .client
                     .as_mut()
-                    .map(|c| c.change_passphrase(new, PwParams::DESKTOP_DEFAULT));
+                    .map(|c| c.change_passphrase(new, PIN_PARAMS));
                 match changed {
                     Some(Ok(())) => {
                         self.passphrase_set = new.is_some();
@@ -4161,7 +4181,10 @@ impl Engine {
                     self.busy = true;
                     self.push();
                     match pin.map(|p| (self.open_with(&p), p)) {
-                        Some((Ok(()), _)) => self.right_unlock(),
+                        Some((Ok(()), p)) => {
+                            self.right_unlock();
+                            self.retune_pin(&p);
+                        }
                         // Gone or stale (the keystore key lost, a PIN
                         // changed elsewhere): the PIN opens it, and
                         // biometric unlock is turned on again in Settings.
@@ -5923,7 +5946,7 @@ impl Engine {
         if self.lock.is_none() {
             let params = match self.mode {
                 Mode::Demo => PwParams::FLOOR,
-                Mode::Server { .. } => PwParams::DESKTOP_DEFAULT,
+                Mode::Server { .. } => PIN_PARAMS,
             };
             let mut rng = enclave_crypto::rng::HedgedRng::new().ok()?;
             self.lock = crate::lock::LockFile::new(params, &mut rng);
@@ -6009,6 +6032,27 @@ impl Engine {
         let pin = self.lock.as_ref().is_some_and(|l| l.pin_len > 0);
         self.pin_held = pin.then(|| zeroize::Zeroizing::new(pass.to_string()));
         Ok(())
+    }
+
+    /// A PIN or passphrase that just opened the profile, set with other
+    /// Argon2id parameters than this platform's (a phone's from before they
+    /// were [`PIN_PARAMS`]): the master key is wrapped again under them, so
+    /// the next unlock takes the time it should. Once, after the unlock.
+    fn retune_pin(&mut self, pass: &str) {
+        let Some(c) = self.client.as_mut() else {
+            return;
+        };
+        if c.passphrase_params().is_none_or(|p| p == PIN_PARAMS) {
+            return;
+        }
+        let t = std::time::Instant::now();
+        match c.change_passphrase(Some(pass.as_bytes()), PIN_PARAMS) {
+            Ok(()) => eprintln!(
+                "enclave-vault: PIN rewrapped for {PIN_PARAMS:?} in {:?}",
+                t.elapsed()
+            ),
+            Err(err) => eprintln!("enclave-vault: couldn't rewrap the PIN: {err}"),
+        }
     }
 
     /// The profile's keystore, where it is a platform one (never files:
