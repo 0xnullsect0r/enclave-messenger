@@ -28,7 +28,8 @@
 //! it takes them and drops them, until one is configured.
 //!
 //! The program exits (status 75, for the container's restart) when the
-//! service has been unreachable for [`STUCK`].
+//! service has been unreachable for [`STUCK`] ([`FIRST_UP`] before it has
+//! been reachable once).
 //!
 //! Arti's proof-of-work defence for onion services is still experimental
 //! and stays off; a flood of introductions is limited by the introduction
@@ -54,6 +55,10 @@ pub const STREAMS_PER_CIRCUIT: u32 = 16;
 /// stuck one never did; 10 minutes meant ten minutes nobody could reach
 /// the server.
 pub const STUCK: std::time::Duration = std::time::Duration::from_secs(240);
+/// Before the service has been reachable once: a first publish from a
+/// cold start (new state, a CI runner) can take minutes, and [`STUCK`]
+/// killed it half way (the Live networks onion step, 2026-12-13).
+pub const FIRST_UP: std::time::Duration = std::time::Duration::from_secs(900);
 
 fn flag(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -158,16 +163,23 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
             let (mut last, mut written) = (None, false);
             // Since when the service can't be reached (from the start too).
             let down_since = Arc::new(std::sync::Mutex::new(Some(std::time::Instant::now())));
+            let was_up = Arc::new(std::sync::atomic::AtomicBool::new(false));
             {
                 let down_since = Arc::clone(&down_since);
+                let was_up = Arc::clone(&was_up);
                 tokio::spawn(async move {
                     loop {
                         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
                         let since = *down_since.lock().unwrap_or_else(|e| e.into_inner());
-                        if since.is_some_and(|t| t.elapsed() > STUCK) {
+                        let limit = if was_up.load(std::sync::atomic::Ordering::Relaxed) {
+                            STUCK
+                        } else {
+                            FIRST_UP
+                        };
+                        if since.is_some_and(|t| t.elapsed() > limit) {
                             eprintln!(
                                 "enclave-onion: unreachable for over {} minutes; exiting for a restart",
-                                STUCK.as_secs() / 60
+                                limit.as_secs() / 60
                             );
                             std::process::exit(75);
                         }
@@ -180,7 +192,10 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
                     let up = matches!(state, State::Running | State::DegradedReachable);
                     let mut d = down_since.lock().unwrap_or_else(|e| e.into_inner());
                     match (up, d.is_some()) {
-                        (true, _) => *d = None,
+                        (true, _) => {
+                            *d = None;
+                            was_up.store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
                         (false, false) => *d = Some(std::time::Instant::now()),
                         (false, true) => {}
                     }
