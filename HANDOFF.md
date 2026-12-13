@@ -16,6 +16,24 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-13 (Claude Code, evening): 0.2.7 prepared, locked phones receive, arti 0.49 merged
+- **0.2.7** bumped (bfbc497, metainfo notes). Tag `v0.2.7` at the head of main once its CI is green
+  (runs queue for hours; earlier failures were the i18n catalogs, fixed in 3fd73cd, and the onion
+  watchdog killing a first publish, fixed in 04c5c19). After the release: point relays B/C and
+  the stack's onion/push-onion/review back at the release image (drop the `image:` lines in
+  compose.override.yml; B/C: IMG in `/opt/enclave-relay/setup.sh`).
+- **arti 0.49 merged** (7a09302). Stack onions on it since 18:41 UTC; watchdog 4 min after the
+  first publish, 15 min before it.
+- **Idle lock = screen only** (0b8f0a1, Ari's decision): a profile behind its Enclave PIN stays
+  open and keeps receiving; closes on Lock now, restart, or `close-after` (1 h / 24 h default /
+  1 week). PIN unlock while screen-locked is instant. Calls ring and are answered over the lock
+  (fb8c6fb; verified on the emulators). Speaker button in calls (2fb0b35; Android verified to
+  ActiveSpeakerRoute, iOS compile-checked only).
+- Phone UX: composer (poll/sticker in the attach sheet), attach and restore sheets without path
+  fields, buttons wrap instead of running off screen, group name opens members.
+- Play: List 1 (ari@arigreenecummings.com) removed from the Internal track so the opt-in link
+  shows the closed test (memory note play-console-account).
+
 ## 2026-12-13 (Claude Code, afternoon, self-paced loop): UX on phones, arti 0.49 trial
 - **arti 0.46 → 0.49** on branch `deps/arti-0.49` (908ab16; both workspaces, tor-guardmgr
   re-vendored with our patch, the tor-dirmgr copy dropped). Live networks green; full CI was
