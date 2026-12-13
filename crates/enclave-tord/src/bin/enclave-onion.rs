@@ -49,8 +49,11 @@ pub const STREAMS_PER_CIRCUIT: u32 = 16;
 /// `DegradedReachable`) before the program exits for its restart. Arti
 /// sometimes sat in `Bootstrapping` for an hour (Ari's stack, 2026-12-13)
 /// while a restart came up in seconds; the healthcheck only says the
-/// address was written once.
-pub const STUCK: std::time::Duration = std::time::Duration::from_secs(600);
+/// address was written once. 4 minutes: a passing Bootstrapping (new
+/// introduction points) cleared within a minute or two on the stack, a
+/// stuck one never did; 10 minutes meant ten minutes nobody could reach
+/// the server.
+pub const STUCK: std::time::Duration = std::time::Duration::from_secs(240);
 
 fn flag(args: &[String], name: &str) -> Option<String> {
     args.iter()

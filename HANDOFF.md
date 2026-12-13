@@ -84,7 +84,7 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   It also sat in `Bootstrapping` for an hour (08:44–09:43) and again from 10:16 while the
   container stayed "healthy" (the healthcheck only checks the address file written once): the
   review bot couldn't reach the server, and nor could anyone. `enclave-onion` now exits (75) after
-  10 min unreachable (`STUCK`) for compose to restart it (a restart is Running in seconds).
+  4 min unreachable (`STUCK`; 10 at first) for compose to restart it (a restart is Running in seconds).
   **onion and push-onion run `enclave-server:review-<commit>` via compose.override.yml** until
   0.2.7 ships; then drop those `image:` lines.
 - Review service image: `enclave-server:review-<commit>` built on AriPC and `docker load`ed
