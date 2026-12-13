@@ -39,6 +39,9 @@ final class Calls {
     static final int OUTGOING = 2;
     static final int CONNECTED = 3;
     static final int ENDED = 4;
+    /** Not states: the call's sound to the loudspeaker, or back to the earpiece (or headset). */
+    static final int SPEAKER_ON = 5;
+    static final int SPEAKER_OFF = 6;
 
     private static final String CHANNEL = "calls";
     private static final int NOTIFICATION = 3;
@@ -82,6 +85,14 @@ final class Calls {
     @SuppressLint("MissingPermission") // MANAGE_OWN_CALLS, granted at install
     static synchronized void report(Context c, int now, String who, boolean withVideo) {
         app = c.getApplicationContext();
+        if (now == SPEAKER_ON || now == SPEAKER_OFF) {
+            if (current != null) {
+                current.setAudioRoute(now == SPEAKER_ON
+                        ? CallAudioState.ROUTE_SPEAKER
+                        : CallAudioState.ROUTE_WIRED_OR_EARPIECE);
+            }
+            return;
+        }
         int was = state;
         state = now;
         switch (now) {

@@ -419,6 +419,11 @@ fn updates(ui: &AppWindow, tx: view::To) {
     ui.on_mute_call(move |on| {
         let _ = t.send(Cmd::CallMute(on));
     });
+    ui.on_speaker_call(|on| {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        enclave_platform::phone::set_call_speaker(on);
+        let _ = on;
+    });
     let t = tx.clone();
     ui.on_camera_call(move |on| {
         let _ = t.send(Cmd::CallCamera(on));

@@ -451,6 +451,11 @@ pub(super) fn report_outgoing(name: &str, video: bool) {
     call_state(2, name, video);
 }
 
+/// The call's sound to the loudspeaker (or back to the earpiece).
+pub(super) fn call_speaker(on: bool) {
+    call_state(if on { 5 } else { 6 }, "", false);
+}
+
 pub(super) fn report_connected() {
     call_state(3, "", false);
 }

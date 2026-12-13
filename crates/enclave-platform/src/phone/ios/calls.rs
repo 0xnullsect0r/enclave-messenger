@@ -201,6 +201,21 @@ fn voice_audio() {
     }
 }
 
+/// The call's sound to the loudspeaker (or back to the receiver).
+pub(crate) fn call_speaker(on: bool) {
+    on_main(move || {
+        use objc2_avf_audio::{AVAudioSession, AVAudioSessionPortOverride};
+        // SAFETY: the shared session, on the main thread.
+        unsafe {
+            let _ = AVAudioSession::sharedInstance().overrideOutputAudioPort_error(if on {
+                AVAudioSessionPortOverride::Speaker
+            } else {
+                AVAudioSessionPortOverride::None
+            });
+        }
+    });
+}
+
 fn on_main(f: impl FnOnce() + Send + 'static) {
     dispatch2::DispatchQueue::main().exec_async(f);
 }

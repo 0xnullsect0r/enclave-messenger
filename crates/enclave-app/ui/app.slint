@@ -1297,6 +1297,8 @@ export component AppWindow inherits Window {
     in property <color> call-tint: Tokens.pine;
     in property <bool> call-video;
     in property <bool> call-muted;
+    // The call's sound on the loudspeaker (a phone; the earpiece otherwise).
+    in-out property <bool> call-speaker;
     in property <string> call-words;
     in property <string> call-note;
     in-out property <int> call-elapsed;
@@ -1363,6 +1365,7 @@ export component AppWindow inherits Window {
     callback decline-call();
     callback end-call();
     callback mute-call(bool);
+    callback speaker-call(bool);
     in property <string> my-name;
     in property <string> my-initials;
     in property <color> my-tint: Tokens.pine;
@@ -1602,6 +1605,10 @@ export component AppWindow inherits Window {
     changed call-state => {
         if root.call-state != 1 && root.call-state != 3 && root.call-state != 4 {
             root.call-small = false;
+        }
+        // A call ended: the next one starts at the earpiece.
+        if root.call-state == 0 {
+            root.call-speaker = false;
         }
     }
     callback cancel-join();
@@ -6475,6 +6482,14 @@ export component AppWindow inherits Window {
                         tint: root.call-muted ? #ffffff : #ffffff26;
                         ink: root.call-muted ? #101914 : #ffffff;
                         clicked => { root.mute-call(!root.call-muted); }
+                    }
+                    // A phone holds the call to the ear: the loudspeaker on a tap.
+                    if !root.wide && (root.call-state == 3 || root.call-state == 4): CallButton {
+                        icon: Icons.speaker;
+                        label: root.call-speaker ? @tr("Speaker on") : @tr("Speaker");
+                        tint: root.call-speaker ? #ffffff : #ffffff26;
+                        ink: root.call-speaker ? #101914 : #ffffff;
+                        clicked => { root.call-speaker = !root.call-speaker; root.speaker-call(root.call-speaker); }
                     }
                     if root.call-video && (root.call-state == 3 || root.call-state == 4): CallButton {
                         icon: Icons.video;

@@ -118,6 +118,11 @@ pub fn report_call_connected() {
     imp::report_connected();
 }
 
+/// The call's sound to the loudspeaker (`true`) or the earpiece/headset.
+pub fn set_call_speaker(on: bool) {
+    imp::call_speaker(on);
+}
+
 /// The call ended.
 pub fn report_call_ended() {
     imp::report_ended();

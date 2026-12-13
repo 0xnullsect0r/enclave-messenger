@@ -9,7 +9,9 @@ pub(super) use screen::{start_screen_capture, stop_screen_capture};
 
 use super::{Camera, Pick};
 use block2::RcBlock;
-pub(super) use calls::{report_connected, report_ended, report_incoming, report_outgoing};
+pub(super) use calls::{
+    call_speaker, report_connected, report_ended, report_incoming, report_outgoing,
+};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{

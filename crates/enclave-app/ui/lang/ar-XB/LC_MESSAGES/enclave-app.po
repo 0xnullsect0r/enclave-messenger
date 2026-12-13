@@ -3994,6 +3994,14 @@ msgid "Spam"
 msgstr "‫Spam‬"
 
 #: ui/app.slint
+msgid "Speaker"
+msgstr "‫Speaker‬"
+
+#: ui/app.slint
+msgid "Speaker on"
+msgstr "‫Speaker on‬"
+
+#: ui/app.slint
 msgid "Standard"
 msgstr "‫Standard‬"
 
