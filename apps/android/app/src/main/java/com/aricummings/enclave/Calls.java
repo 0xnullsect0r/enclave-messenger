@@ -81,16 +81,20 @@ final class Calls {
         return tm;
     }
 
+    /** Speaker on or off. setAudioRoute is deprecated from Android 14 in favour of
+     *  requestCallEndpointChange, but it still routes the audio (checked on the
+     *  emulator: Telecom reports the speaker route), and it works back to Android 8. */
+    @SuppressWarnings("deprecation")
+    private static void speaker(Connection call, boolean on) {
+        call.setAudioRoute(on ? CallAudioState.ROUTE_SPEAKER : CallAudioState.ROUTE_WIRED_OR_EARPIECE);
+    }
+
     /** The vault's report of the call (one of the states above). */
     @SuppressLint("MissingPermission") // MANAGE_OWN_CALLS, granted at install
     static synchronized void report(Context c, int now, String who, boolean withVideo) {
         app = c.getApplicationContext();
         if (now == SPEAKER_ON || now == SPEAKER_OFF) {
-            if (current != null) {
-                current.setAudioRoute(now == SPEAKER_ON
-                        ? CallAudioState.ROUTE_SPEAKER
-                        : CallAudioState.ROUTE_WIRED_OR_EARPIECE);
-            }
+            if (current != null) speaker(current, now == SPEAKER_ON);
             return;
         }
         int was = state;
