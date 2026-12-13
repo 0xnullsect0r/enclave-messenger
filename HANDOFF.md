@@ -16,6 +16,29 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-13 (Claude Code, afternoon, self-paced loop): UX on phones, arti 0.49 trial
+- **arti 0.46 → 0.49** on branch `deps/arti-0.49` (908ab16; both workspaces, tor-guardmgr
+  re-vendored with our patch, the tor-dirmgr copy dropped). Live networks green; full CI was
+  running. **On trial on the stack:** onion and push-onion run `enclave-server:arti49-908ab16`
+  (compose.override.yml; backup `compose.override.yml-pre-arti49-*`). On 0.46 they fell into
+  Bootstrapping every 30–90 min (watchdog restarts at 10 min); watch the counts, then merge the
+  branch if 0.49 holds.
+- **Messages couldn't be selected by tapping their text** (StyledText eats presses), on every
+  platform: reactions/Reply/Edit/Delete were effectively unreachable on phones. Fixed (70ecf9c);
+  Reply/Edit focus the composer.
+- Phone layout (060d58d): request card, conversation header (name opens the sheet; "Check
+  security code" moved into it), message actions on their own row. **Layout check:**
+  `SLINT_EMIT_DEBUG_INFO=1 cargo build -p enclave-app --bin enclave-shots --features layout-check`
+  then `ENCLAVE_SHOT_OVERFLOW=1 enclave-shots DIR` lists elements past a phone's edges.
+- A name/descriptor that doesn't verify fetches the newest list once (dac5699); the token pool is
+  kept ready in the background (b0a97d2; Accept took 14 s).
+- Emulator rig on AriPC: AVDs `enclave-pin` (**port 5570**: 5560 is another agent's "aetheris"
+  emulator, don't touch it) account PinTimer PIN 246810, and `enclave-pin2` (5562) account Robin
+  (@robin7731). `~/enclave-emu-aripc/{build-x86.sh,ui.py,pin.sh,unlock-time.sh}`; ui.py and pin.sh
+  refuse to tap unless Enclave is in front.
+- For Ari: with an Enclave PIN, locking (5 min idle) closes the profile, so nothing is received
+  until it is unlocked (a message waited ~8 min in the test). Deliberate; a product call.
+
 ## 2026-12-13 (Claude Code): fast PIN unlock, review bot end to end, witness B
 - **Main was red** since 1dc7e5a (owned_ttf_parser 0.25.3 made a field ab_glyph 0.2.32 used
   private): 0389c82 takes ab_glyph 0.2.33 (both lockfiles, vet exemptions).
