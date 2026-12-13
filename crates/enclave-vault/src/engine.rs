@@ -2344,7 +2344,20 @@ impl Engine {
             return;
         }
         self.last_use = std::time::Instant::now();
-        if self.pin_locked && !matches!(cmd, Cmd::Unlock(_) | Cmd::UnlockBiometric(_)) {
+        // A call rings and is taken over the lock, as on any phone: its own
+        // commands go through; nothing else does.
+        if self.pin_locked
+            && !matches!(
+                cmd,
+                Cmd::Unlock(_)
+                    | Cmd::UnlockBiometric(_)
+                    | Cmd::AnswerCall
+                    | Cmd::AnswerCallDirect
+                    | Cmd::DeclineCall
+                    | Cmd::EndCall
+                    | Cmd::CallMute(_)
+            )
+        {
             return;
         }
         // Setting up, restoring and linking need the mixnet. Nothing is
@@ -6485,8 +6498,11 @@ impl Engine {
             s.share_request = r.code();
             s.share_request_words = r.words().join(" ");
         }
-        // Locked by the app PIN: nothing from the profile.
+        // Locked (the screen): nothing from the profile but a call, which
+        // rings and is answered over the lock (the caller's name and the
+        // call's controls only).
         if self.pin_locked {
+            s.call = self.call_view();
             return s;
         }
         let Some(c) = self.client.as_ref() else {
