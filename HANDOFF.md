@@ -159,7 +159,7 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   descriptor: not the descriptor the server's log commits to" at the daily refresh; the first
   StartCall after Tor came up took 115 s, so the offer outlived the ring and showed as missed.
 - Left: tag 0.2.7 (local routes, the token fix, 5da1c87's hang-up fix) when Play's alpha review
-  allows a new build; then move B and C to the release image. The stack's relay A reads the stale
+  allows a new build; then move B and C to the release image. (Done 2026-12-13: relay A and the witness read the server's live list, ops/compose and the stack's override.) The stack's relay A read the stale
   `foundation/server-list.bin` (seq 1, expires about 2027-01-20) for peers; it isn't needed for
   the private route between nullsect0r homes, but point it at the live list before then.
 
