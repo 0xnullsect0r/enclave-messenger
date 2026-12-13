@@ -178,6 +178,60 @@ impl Rpc {
         }
     }
 
+    /// Download blob chunks by id, several at once (at most
+    /// [`BLOB_WINDOW`] on their way), each sent again when its answer
+    /// didn't come. Each one's result, in the order of `ids`: a chunk
+    /// that isn't there is that chunk's error, not the call's.
+    pub(crate) async fn blob_get_many(
+        &mut self,
+        server: &ServerId,
+        ids: &[[u8; 32]],
+        now: u64,
+        rng: &mut HedgedRng,
+    ) -> Result<Vec<Result<Vec<u8>>>> {
+        type Get =
+            std::pin::Pin<Box<dyn std::future::Future<Output = (usize, Result<Vec<u8>>)> + Send>>;
+        let key = self.key(server, now).await?;
+        let stalled = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let mut out: Vec<Option<Result<Vec<u8>>>> = (0..ids.len()).map(|_| None).collect();
+        let mut next = 0;
+        let mut getting: Vec<Get> = Vec::with_capacity(BLOB_WINDOW);
+        loop {
+            while getting.len() < BLOB_WINDOW && next < ids.len() {
+                let h = RequestHeader {
+                    op: Op::BlobGet,
+                    flags: 0,
+                    mailbox: ids[next],
+                    token: [0; 32],
+                };
+                let mut own = HedgedRng::with_hedge(rng.array("rpc/blob-hedge")?);
+                let (transport, key, server) = (Arc::clone(&self.transport), key.clone(), *server);
+                let (stalled, i) = (Arc::clone(&stalled), next);
+                getting.push(Box::pin(async move {
+                    (
+                        i,
+                        got_tried(&*transport, &key, &server, h, &mut own, &stalled).await,
+                    )
+                }));
+                next += 1;
+            }
+            if getting.is_empty() {
+                return Ok(out
+                    .into_iter()
+                    .map(|r| r.unwrap_or(Err(CoreError::NotFound)))
+                    .collect());
+            }
+            let (i, r) = next_done(&mut getting).await;
+            // Every request stalled: the transfer stops here.
+            if matches!(r, Err(CoreError::Net(_)))
+                && stalled.load(std::sync::atomic::Ordering::Relaxed) >= STALLED
+            {
+                return Err(r.err().unwrap_or(CoreError::NotFound));
+            }
+            out[i] = Some(r);
+        }
+    }
+
     /// Reach `server` by `route` from now on ([`Transport::set_route`]).
     pub fn set_route(&self, server: ServerId, route: enclave_net::transport::Route) {
         self.transport.set_route(server, route);
@@ -921,6 +975,45 @@ async fn blob_tried(
                 }
             }
             Err(e) => return Err(e),
+        }
+    }
+}
+
+/// One blob chunk downloaded (`h` its `BlobGet` header), sent again (up
+/// to [`CHUNK_TRIES`]) when its answer didn't come.
+async fn got_tried(
+    transport: &dyn Transport,
+    key: &ServerKey,
+    server: &ServerId,
+    h: RequestHeader,
+    rng: &mut HedgedRng,
+    stalled: &std::sync::atomic::AtomicU32,
+) -> Result<Vec<u8>> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut tried = 0;
+    loop {
+        tried += 1;
+        let got = async {
+            let (bytes, ex) = enclave_rpc::seal_poll(key, &h, rng)?;
+            let reply = transport.exchange(server, bytes).await?;
+            let (rh, env) = ex.open_reply(&reply)?;
+            match Status::from_u8(rh.flags) {
+                Status::Ok => Ok(env),
+                s => Err(CoreError::Server(s)),
+            }
+        };
+        match got.await {
+            Err(e @ CoreError::Net(_)) => {
+                if tried >= CHUNK_TRIES || stalled.fetch_add(1, Relaxed) + 1 >= STALLED {
+                    return Err(e);
+                }
+            }
+            r => {
+                if r.is_ok() {
+                    stalled.store(0, Relaxed);
+                }
+                return r;
+            }
         }
     }
 }

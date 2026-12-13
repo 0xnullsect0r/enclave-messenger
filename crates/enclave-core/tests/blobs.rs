@@ -94,8 +94,11 @@ async fn rt17_fetch_includes_decoys() {
             .unwrap(),
         vec![1; 9_000]
     );
-    let first = net.with_server(&S1, |s| s.take_blob_gets()).unwrap();
-    assert_eq!(first, ids(&a1));
+    let mut first = net.with_server(&S1, |s| s.take_blob_gets()).unwrap();
+    let mut want = ids(&a1);
+    first.sort();
+    want.sort();
+    assert_eq!(first, want);
 
     // The second fetches 1 to 3 chunks of the first among its own.
     assert_eq!(
@@ -116,7 +119,11 @@ async fn rt17_fetch_includes_decoys() {
         .filter(|id| ids(&a2).contains(id))
         .copied()
         .collect();
-    assert_eq!(real, ids(&a2), "every real chunk, in order");
+    // Fetched together, so not necessarily in order: every real chunk, once.
+    let (mut real, mut want) = (real, ids(&a2));
+    real.sort();
+    want.sort();
+    assert_eq!(real, want, "every real chunk, once");
 }
 
 /// Uploads need an allocation bought with a token; the daily quota of

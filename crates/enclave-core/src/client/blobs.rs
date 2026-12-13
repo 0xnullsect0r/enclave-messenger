@@ -371,20 +371,29 @@ impl Client {
             let r: [u8; 4] = self.rng.array("core/decoy")?;
             at.push(u32::from_be_bytes(r) as usize % (ids.len() + 1));
         }
-        let mut parts = Vec::with_capacity(ids.len());
+        // The file's chunks with the decoys among them, fetched together
+        // (`Rpc::blob_get_many`); what a decoy brings is thrown away, and
+        // a failed one is no error.
+        let mut want: Vec<([u8; 32], Option<u32>)> = Vec::with_capacity(ids.len() + decoys.len());
         for (i, id) in ids.iter().enumerate() {
             for (d, _) in decoys.iter().zip(&at).filter(|(_, p)| **p == i) {
-                // What comes back is thrown away; a failed decoy is no error.
-                let _ = self.rpc.blob_get(&att.host, *d, now, &mut self.rng).await;
+                want.push((*d, None));
             }
-            let chunk = self
-                .rpc
-                .blob_get(&att.host, *id, now, &mut self.rng)
-                .await?;
-            parts.push(crate::files::open_chunk(att, i as u32, &chunk)?);
+            want.push((*id, Some(i as u32)));
         }
         for (d, _) in decoys.iter().zip(&at).filter(|(_, p)| **p == ids.len()) {
-            let _ = self.rpc.blob_get(&att.host, *d, now, &mut self.rng).await;
+            want.push((*d, None));
+        }
+        let all: Vec<[u8; 32]> = want.iter().map(|(id, _)| *id).collect();
+        let got = self
+            .rpc
+            .blob_get_many(&att.host, &all, now, &mut self.rng)
+            .await?;
+        let mut parts = Vec::with_capacity(ids.len());
+        for ((_, real), chunk) in want.iter().zip(got) {
+            if let Some(i) = real {
+                parts.push(crate::files::open_chunk(att, *i, &chunk?)?);
+            }
         }
         let pick: [u8; 1] = self.rng.array("core/decoy")?;
         let start = usize::from(pick[0]) % ids.len().max(1);

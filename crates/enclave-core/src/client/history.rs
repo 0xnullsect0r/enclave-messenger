@@ -429,21 +429,28 @@ impl Client {
         let pending = std::mem::take(&mut self.pending_history);
         let mut imported = 0;
         for att in pending {
+            let ids: Vec<[u8; 32]> = (0..att.chunks).map(|i| att.chunk_id(i)).collect();
+            let got = match self
+                .rpc
+                .blob_get_many(&att.host, &ids, now, &mut self.rng)
+                .await
+            {
+                Ok(g) => g,
+                Err(e) => {
+                    self.pending_history.push(att);
+                    return Err(e);
+                }
+            };
+            if let Some(Err(CoreError::Net(_))) = got.iter().find(|r| r.is_err()) {
+                self.pending_history.push(att);
+                return Err(CoreError::Net(enclave_net::NetError::Unreachable(
+                    "a history chunk didn't come".into(),
+                )));
+            }
             let mut parts = Vec::with_capacity(att.chunks as usize);
-            for i in 0..att.chunks {
-                let chunk = match self
-                    .rpc
-                    .blob_get(&att.host, att.chunk_id(i), now, &mut self.rng)
-                    .await
-                {
-                    Ok(c) => c,
-                    Err(e @ CoreError::Net(_)) => {
-                        self.pending_history.push(att);
-                        return Err(e);
-                    }
-                    Err(_) => break,
-                };
-                parts.push(files::open_chunk(&att, i, &chunk)?);
+            for (i, chunk) in got.into_iter().enumerate() {
+                let Ok(chunk) = chunk else { break };
+                parts.push(files::open_chunk(&att, i as u32, &chunk)?);
             }
             if parts.len() != att.chunks as usize {
                 continue;

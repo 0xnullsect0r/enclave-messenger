@@ -53,6 +53,9 @@ use tokio::sync::{mpsc, oneshot};
 
 /// How long a reviewer's device stays on the account.
 const KEEP_DEVICE_SECS: u64 = 14 * 24 * 3600;
+/// Write tokens for Sam the account keeps at least (a link gives half
+/// to the new device).
+const MIN_TOKENS: usize = 40;
 /// How often the account and Sam sync.
 const TICK: Duration = Duration::from_secs(3);
 /// How long waiting for something over Tor may take (each request takes
@@ -323,6 +326,8 @@ struct Bot {
     answered: HashMap<[u8; 64], (u64, u32)>,
     /// Rounds in a row whose syncs both failed.
     failing: u32,
+    /// When Sam last topped up the account's write tokens.
+    topped_up: Option<std::time::Instant>,
 }
 
 impl Bot {
@@ -403,6 +408,7 @@ impl Bot {
             replies: 1,
             answered: HashMap::new(),
             failing: 0,
+            topped_up: None,
         }
     }
 
@@ -425,6 +431,9 @@ impl Bot {
             }
         }
         self.failing = if failed == 2 { self.failing + 1 } else { 0 };
+        if failed == 0 {
+            self.top_up().await;
+        }
         let now = unix_now();
         for id in expired(&self.account.devices(), now) {
             match self.account.remove_device(&id).await {
@@ -432,6 +441,49 @@ impl Bot {
                 Err(err) => eprintln!("enclave-review: removing an old device: {err}"),
             }
         }
+    }
+
+    /// Each link hands half of the account's write tokens for Sam to the
+    /// reviewer's device, which is removed later with them, and refills
+    /// come only as the account writes: after a few links a reviewer
+    /// linked with none ("no write tokens left for this contact", seen on
+    /// the live page). Sam keeps the account above [`MIN_TOKENS`], at most
+    /// once a minute (the tokens arrive at the account's next sync).
+    async fn top_up(&mut self) {
+        let Some(sam) = self
+            .account
+            .contacts()
+            .into_iter()
+            .find(|c| c.name == SAM_NAME)
+        else {
+            return;
+        };
+        if self.account.tokens_held(&sam.root) >= MIN_TOKENS
+            || self
+                .topped_up
+                .is_some_and(|t| t.elapsed() < Duration::from_secs(60))
+        {
+            return;
+        }
+        self.topped_up = Some(std::time::Instant::now());
+        // A top-up is shared by the account's devices (up to five): enough
+        // of them to aim at twice the minimum, four at most a minute.
+        let held = self.account.tokens_held(&sam.root);
+        let per = enclave_core::content::MAX_TOKENS;
+        let devices = self.account.devices().len().max(1);
+        let gifts = ((2 * MIN_TOKENS).saturating_sub(held) * devices)
+            .div_ceil(per)
+            .clamp(1, 4);
+        let root = self.account.card().root;
+        for _ in 0..gifts {
+            if let Err(err) = self.sam.give_tokens(&root, per).await {
+                eprintln!("enclave-review: Sam's top-up: {err}");
+                return;
+            }
+        }
+        eprintln!(
+            "enclave-review: Sam topped up the account's tokens ({held} held, {gifts} gifts)"
+        );
     }
 
     async fn sam_answers(&mut self, ev: Event) {
@@ -900,6 +952,39 @@ mod tests {
             .unwrap();
         bot.link(&n.code()).await.unwrap();
         assert_eq!(bot.account.devices().len(), 3);
+
+        // Reviewer after reviewer (each link hands half of the account's
+        // tokens for Sam on): Sam tops them up between links, so the last
+        // can still write. Without it the sixth had none.
+        let mut held = Vec::new();
+        for _ in 0..6 {
+            for _ in 0..3 {
+                bot.topped_up = None;
+                bot.tick().await;
+            }
+            let sam = bot
+                .account
+                .contacts()
+                .into_iter()
+                .find(|c| c.name == SAM_NAME)
+                .unwrap();
+            held.push(bot.account.tokens_held(&sam.root));
+            let mut n = LinkingDevice::start(memory(), Arc::clone(&t), S)
+                .await
+                .unwrap();
+            bot.link(&n.code()).await.unwrap();
+            assert_eq!(n.poll().await.unwrap(), LinkProgress::Ready);
+            let mut phone = n.finish().await.unwrap();
+            let sam = phone
+                .contacts()
+                .into_iter()
+                .find(|c| c.name == SAM_NAME)
+                .unwrap();
+            phone.send_text(&sam.root, "hello again").await.unwrap();
+        }
+        // A top-up is shared by the account's devices: MIN_TOKENS is when it
+        // comes, not a floor. Each reviewer gets half of what is held.
+        assert!(held.iter().all(|h| *h >= 16), "{held:?}");
         let _ = std::fs::remove_dir_all(&state);
     }
 

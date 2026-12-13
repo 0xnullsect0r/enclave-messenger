@@ -124,6 +124,28 @@ impl Client {
         self.issued(root).len()
     }
 
+    /// Write tokens this device holds for writing to `root`.
+    pub fn tokens_held(&self, root: &[u8; 64]) -> usize {
+        self.contacts.get(root).map_or(0, |c| c.tokens.len())
+    }
+
+    /// Give `root` up to [`crate::content::MAX_TOKENS`] more write tokens
+    /// now, rather than at the next refill (which comes only as they
+    /// write). Their devices share them. For an account whose devices
+    /// come and go with tokens it can't refill fast enough (the App Review
+    /// bot's).
+    pub async fn give_tokens(&mut self, root: &[u8; 64], n: usize) -> Result<()> {
+        let c = self.contacts.get(root).ok_or(CoreError::NotFound)?;
+        if c.state != super::ContactState::Accepted {
+            return Err(CoreError::NotAccepted);
+        }
+        let now = self.now();
+        let n = n.clamp(1, crate::content::MAX_TOKENS);
+        let tokens = self.issue_tokens(root, n, now).await?;
+        self.send_content(root, &crate::content::Content::Tokens(tokens), now)
+            .await
+    }
+
     /// Every contact's outstanding tokens.
     pub(crate) fn all_issued(&self) -> Result<Vec<([u8; 64], Vec<Token>)>> {
         Ok(self

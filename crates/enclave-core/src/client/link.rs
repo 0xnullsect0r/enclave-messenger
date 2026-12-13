@@ -410,13 +410,15 @@ impl LinkingDevice {
     pub async fn finish(mut self) -> Result<Client> {
         let now = self.rpc.now();
         let att = self.package.clone().ok_or(CoreError::NotFound)?;
+        // About a hundred chunks (the McEliece key): fetched together.
+        let ids: Vec<[u8; 32]> = (0..att.chunks).map(|i| att.chunk_id(i)).collect();
+        let got = self
+            .rpc
+            .blob_get_many(&att.host, &ids, now, &mut self.rng)
+            .await?;
         let mut parts = Vec::with_capacity(att.chunks as usize);
-        for i in 0..att.chunks {
-            let chunk = self
-                .rpc
-                .blob_get(&att.host, att.chunk_id(i), now, &mut self.rng)
-                .await?;
-            parts.push(files::open_chunk(&att, i, &chunk)?);
+        for (i, chunk) in got.into_iter().enumerate() {
+            parts.push(files::open_chunk(&att, i as u32, &chunk?)?);
         }
         let pkg = Zeroizing::new(files::finish(&att, &parts)?);
         let mut r = Reader::new(&pkg);
