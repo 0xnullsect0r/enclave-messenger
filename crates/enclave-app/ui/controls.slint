@@ -423,7 +423,10 @@ export component Field inherits Rectangle {
     }
     if input.text == "": Text {
         x: Tokens.space-sm;
+        width: parent.width - 2 * Tokens.space-sm;
         height: parent.height;
+        // Large text or a long translation: "…", not cut mid-word.
+        overflow: elide;
         text: root.placeholder;
         font-size: Tokens.type-body;
         color: Tokens.text-muted;

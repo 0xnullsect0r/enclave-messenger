@@ -996,11 +996,21 @@ component CallButton inherits VerticalLayout {
     callback clicked();
     spacing: Tokens.space-xs;
     alignment: start;
+    // As wide as the label on one line, up to 104px: past that it wraps,
+    // so three buttons fit a phone with large text.
+    min-width: 72px;
+    preferred-width: max(72px, min(measure.preferred-width, 104px));
     HorizontalLayout {
         alignment: center;
         Rectangle {
             width: 64px;
             height: 64px;
+            // The label on one line, unseen (not a layout item here).
+            measure := Text {
+                visible: false;
+                text: root.label;
+                font-size: Tokens.type-caption;
+            }
             border-radius: self.width / 2;
             background: touch.pressed ? root.tint.darker(20%) : touch.has-hover ? root.tint.darker(8%) : root.tint;
             accessible-role: button;
@@ -1040,6 +1050,7 @@ component CallButton inherits VerticalLayout {
         color: #ffffffd9;
         font-size: Tokens.type-caption;
         horizontal-alignment: center;
+        wrap: word-wrap;
     }
 }
 
@@ -3232,6 +3243,14 @@ export component AppWindow inherits Window {
                                             root.selected-seq = "";
                                         }
                                     }
+                                }
+                            }
+                            // Changing or opening it: a second row (five or more
+                            // buttons in one ran off a phone with large text).
+                            HorizontalLayout {
+                                alignment: start;
+                                for m in root.messages: HorizontalLayout {
+                                    spacing: Tokens.space-xs;
                                     if m.seq == root.selected-seq && m.can-edit: QuietButton {
                                         pad: root.wide ? Tokens.space-m : Tokens.space-s;
                                         text: @tr("Edit");
