@@ -336,3 +336,57 @@ async fn nym_routes_from_the_list_and_descriptors() {
         ]
     );
 }
+
+/// A list from before the witnesses changed makes every name lookup fail
+/// to verify (here: two witnesses for a quorum of three). Looking a name
+/// up then fetches the newest list the home server mirrors and asks again,
+/// rather than saying "couldn't confirm" until the next day's list.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_list_is_refreshed_when_a_name_doesnt_verify() {
+    let net = LocalTransport::new();
+    let mut servers = Vec::new();
+    let mut witnesses = Vec::new();
+    for (i, d) in ["a.test", "b.test", "c.test"].iter().enumerate() {
+        let (s, w) = net.add_federated_server(d, i as u32 + 1).unwrap();
+        servers.push(s);
+        witnesses.extend(w);
+    }
+    let ids: Vec<[u8; 16]> = servers.iter().map(|s| s.id()).collect();
+    let now = net.now();
+    let mut rng = HedgedRng::new().unwrap();
+    let foundation = FoundationKey::generate(&mut rng).unwrap();
+    let good = list(2, &servers, &witnesses, now)
+        .sign(&foundation, &mut rng)
+        .unwrap();
+    let stale = list(1, &servers, &witnesses[..2], now)
+        .sign(&foundation, &mut rng)
+        .unwrap();
+
+    let (mut ada, _) = Client::create(memory(), Arc::new(net.clone()), ids[0], "Ada")
+        .await
+        .unwrap();
+    ada.set_foundation(foundation.public()).unwrap();
+    ada.offer_server_list(&good).unwrap();
+    assert_eq!(ada.claim_username("ada").await.unwrap(), "ada@a.test");
+
+    let (mut cy, _) = Client::create(memory(), Arc::new(net.clone()), ids[2], "Cy")
+        .await
+        .unwrap();
+    cy.set_foundation(foundation.public()).unwrap();
+    cy.offer_server_list(&stale).unwrap();
+    // Cy's home server mirrors only the stale list yet: still unverified.
+    net.with_server(&ids[2], |s| s.set_server_list(stale.clone()))
+        .unwrap();
+    assert!(matches!(
+        cy.find_username("ada@a.test").await,
+        Err(CoreError::Username(enclave_core::UsernameError::Unverified))
+    ));
+    // Once it mirrors the new one, the lookup takes it and verifies.
+    net.with_server(&ids[2], |s| s.set_server_list(good.clone()))
+        .unwrap();
+    assert_eq!(
+        cy.find_username("ada@a.test").await.unwrap().root,
+        ada.root()
+    );
+    assert_eq!(cy.server_list().unwrap().seq, 2);
+}

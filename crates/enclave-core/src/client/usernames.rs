@@ -155,7 +155,26 @@ impl Client {
 
     /// Find the contact card behind `@name@domain` (or `name` on the home
     /// server), verified against the pinned log and witness quorum.
+    ///
+    /// An answer that doesn't verify may be our list's fault, not the
+    /// server's: one from before its witnesses changed (a list is taken
+    /// once a day). The newest list the home server mirrors is fetched
+    /// then, and only if it is newer is the name looked up once more. Seen
+    /// on Ari's stack: every add by name said "couldn't confirm" until the
+    /// next day's list.
     pub async fn find_username(&mut self, address: &str) -> Result<ContactCard> {
+        match self.find_username_once(address).await {
+            Err(CoreError::Username(UsernameError::Unverified)) if self.foundation.is_some() => {
+                match self.refresh_server_list().await {
+                    Ok(crate::ListUpdate::Updated(_)) => self.find_username_once(address).await,
+                    _ => Err(UsernameError::Unverified.into()),
+                }
+            }
+            r => r,
+        }
+    }
+
+    async fn find_username_once(&mut self, address: &str) -> Result<ContactCard> {
         let policy = self.kt.clone().ok_or(UsernameError::Unavailable)?;
         let (name, domain) = parse_address(address);
         let info = match &domain {

@@ -109,6 +109,15 @@ impl Client {
                 break;
             }
         }
+        // Still not logged: perhaps our list's pins are the stale ones (as
+        // `find_username` says). A newer list from the home server, then
+        // one more try.
+        if matches!(result, Err(CoreError::Federation(FedError::NotLogged)))
+            && self.foundation.is_some()
+            && matches!(self.refresh_server_list().await, Ok(ListUpdate::Updated(_)))
+        {
+            result = self.fetch_descriptor_once(id).await;
+        }
         let d = result?;
         // The descriptor names the server's ingress as it is now.
         if !d.nym_address.is_empty() {
