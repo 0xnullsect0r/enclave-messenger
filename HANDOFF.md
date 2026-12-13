@@ -58,6 +58,12 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   all timed out; never "Running"). Same stale-arti-state fix as push-onion: fresh state keeping
   `ks_hs_id` (address unchanged); Running in 5 s. Backup `/root/enclave-backups/onion-data-20261213T065130Z.tgz`.
   A fresh Tor client's *first* onion connect still sometimes misses the 30 s budget (the app retries).
+  It also sat in `Bootstrapping` for an hour (08:44–09:43) and again from 10:16 while the
+  container stayed "healthy" (the healthcheck only checks the address file written once): the
+  review bot couldn't reach the server, and nor could anyone. `enclave-onion` now exits (75) after
+  10 min unreachable (`STUCK`) for compose to restart it (a restart is Running in seconds).
+  **onion and push-onion run `enclave-server:review-<commit>` via compose.override.yml** until
+  0.2.7 ships; then drop those `image:` lines.
 - Review service image: `enclave-server:review-<commit>` built on AriPC and `docker load`ed
   (compose.override.yml `image:`); drop the line once 0.2.7 ships.
 - **AriPC can build the Android APK now** (NDK 28.2, cargo-ndk, x86_64 target):

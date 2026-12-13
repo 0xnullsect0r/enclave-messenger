@@ -27,6 +27,9 @@
 //! relay's onion service `--to` ([`enclave_tord::forward`]). Without `--to`
 //! it takes them and drops them, until one is configured.
 //!
+//! The program exits (status 75, for the container's restart) when the
+//! service has been unreachable for [`STUCK`].
+//!
 //! Arti's proof-of-work defence for onion services is still experimental
 //! and stays off; a flood of introductions is limited by the introduction
 //! points' own rate limits and the stream caps above.
@@ -42,6 +45,12 @@ use tor_proto::stream::IncomingStreamRequest;
 pub const ONION_PORT: u16 = 7443;
 /// Streams one circuit may hold open (a device keeps two to a server).
 pub const STREAMS_PER_CIRCUIT: u32 = 16;
+/// How long the service may be unreachable (not `Running` or
+/// `DegradedReachable`) before the program exits for its restart. Arti
+/// sometimes sat in `Bootstrapping` for an hour (Ari's stack, 2026-12-13)
+/// while a restart came up in seconds; the healthcheck only says the
+/// address was written once.
+pub const STUCK: std::time::Duration = std::time::Duration::from_secs(600);
 
 fn flag(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -144,8 +153,35 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
         async move {
             use tor_hsservice::status::State;
             let (mut last, mut written) = (None, false);
+            // Since when the service can't be reached (from the start too).
+            let down_since = Arc::new(std::sync::Mutex::new(Some(std::time::Instant::now())));
+            {
+                let down_since = Arc::clone(&down_since);
+                tokio::spawn(async move {
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                        let since = *down_since.lock().unwrap_or_else(|e| e.into_inner());
+                        if since.is_some_and(|t| t.elapsed() > STUCK) {
+                            eprintln!(
+                                "enclave-onion: unreachable for over {} minutes; exiting for a restart",
+                                STUCK.as_secs() / 60
+                            );
+                            std::process::exit(75);
+                        }
+                    }
+                });
+            }
             while let Some(s) = events.next().await {
                 let state = s.state();
+                {
+                    let up = matches!(state, State::Running | State::DegradedReachable);
+                    let mut d = down_since.lock().unwrap_or_else(|e| e.into_inner());
+                    match (up, d.is_some()) {
+                        (true, _) => *d = None,
+                        (false, false) => *d = Some(std::time::Instant::now()),
+                        (false, true) => {}
+                    }
+                }
                 if last != Some(state) {
                     last = Some(state);
                     match s.current_problem() {
