@@ -4370,8 +4370,11 @@ export component AppWindow inherits Window {
                     chosen: !root.gallery-all;
                     clicked => { root.gallery-all = false; }
                 }
+                // "All" beside "This conversation" (the whole name ran off a
+                // phone with large text); read out in full.
                 Chip {
-                    text: @tr("All conversations");
+                    text: @tr("All");
+                    accessible-label: @tr("All conversations");
                     chosen: root.gallery-all;
                     clicked => { root.gallery-all = true; root.load-gallery(); }
                 }
