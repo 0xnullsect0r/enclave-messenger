@@ -236,9 +236,11 @@ export component QuietButton inherits Rectangle {
     in property <bool> danger: false;
     in property <bool> outlined: false;
     in property <bool> enabled: true;
+    // Room on each side of the label (less where a row of them must fit a phone).
+    in property <length> pad: Tokens.space-m;
     callback clicked();
     min-height: Tokens.space-touch-target-min;
-    min-width: max(Tokens.space-touch-target-min, label.preferred-width + 2 * Tokens.space-m);
+    min-width: max(Tokens.space-touch-target-min, label.preferred-width + 2 * root.pad);
     border-radius: Tokens.radius-control;
     border-width: root.outlined ? 1px : 0px;
     border-color: Tokens.text-muted;

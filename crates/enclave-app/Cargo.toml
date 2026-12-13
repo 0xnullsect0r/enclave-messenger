@@ -105,8 +105,12 @@ dev-transport = ["enclave-vault/dev-transport"]
 # The demo (`enclave --demo`) and the screenshots taken from it; never in a
 # release build.
 demo = ["enclave-vault/demo"]
+# `enclave-shots` with ENCLAVE_SHOT_OVERFLOW=1: lists elements that stick out
+# past the window's sides on each screen (Slint's element queries).
+layout-check = ["demo", "dep:i-slint-backend-testing"]
 
 [dependencies]
+i-slint-backend-testing = { version = "=1.18.1", default-features = false, optional = true }
 enclave-platform = { path = "../enclave-platform", features = ["window", "video"] }
 # Videos: their size and limits (`src/video.rs`).
 enclave-media = { path = "../enclave-media" }

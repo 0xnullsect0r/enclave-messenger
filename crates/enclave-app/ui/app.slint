@@ -2815,39 +2815,51 @@ export component AppWindow inherits Window {
                                 alignment: center;
                                 Avatar { initials: root.current.initials; tint: root.current.tint; has-photo: root.current.has-photo; photo: root.current.photo; art: root.current.art; art-tint: root.current.art-tint; size: 40px; }
                             }
-                            VerticalLayout {
-                                alignment: center;
-                                spacing: 2px;
+                            // The name and its line open the conversation's sheet
+                            // (as in most messengers): on a phone there is no
+                            // room for a "Code" button beside the name.
+                            Rectangle {
                                 horizontal-stretch: 1;
-                                Title { text: root.current.name; overflow: elide; wrap: no-wrap; }
-                                HorizontalLayout {
-                                    spacing: Tokens.space-xs;
-                                    if root.current.kind == 0: Seal { state: root.current.verified ? SealState.checked : SealState.unchecked; size: 16px; }
-                                    if root.typing && root.current.kind == 0: Caption {
-                                        text: @tr("typing…");
-                                        color: Tokens.pine;
-                                        vertical-alignment: center;
-                                        horizontal-stretch: 1;
-                                        accessible-label: @tr("{} is typing", root.current.name);
+                                accessible-role: button;
+                                accessible-label: @tr("About {}", root.current.name);
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Title { text: root.current.name; overflow: elide; wrap: no-wrap; }
+                                    HorizontalLayout {
+                                        spacing: Tokens.space-xs;
+                                        if root.current.kind == 0: Seal { state: root.current.verified ? SealState.checked : SealState.unchecked; size: 16px; }
+                                        if root.typing && root.current.kind == 0: Caption {
+                                            text: @tr("typing…");
+                                            color: Tokens.pine;
+                                            vertical-alignment: center;
+                                            horizontal-stretch: 1;
+                                            accessible-label: @tr("{} is typing", root.current.name);
+                                        }
+                                        if root.typing && root.current.kind == 1: Caption {
+                                            text: @tr("{} typing…", root.typing-who);
+                                            color: Tokens.pine;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                            horizontal-stretch: 1;
+                                            accessible-label: @tr("{} typing", root.typing-who);
+                                        }
+                                        if !(root.typing && root.current.kind <= 1): Caption {
+                                            text: root.current.kind == 2
+                                                ? @tr("Only you, on your devices")
+                                                : root.current.kind == 1
+                                                ? root.current.members + (root.on-record ? @tr(" people · On the record") : @tr(" people · Off the record"))
+                                                : (root.current.met ? @tr("Met in person") : root.current.verified ? @tr("Checked") : @tr("Not checked yet")) + (root.on-record ? @tr(" · On the record") : @tr(" · Off the record"));
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                            horizontal-stretch: 1;
+                                        }
                                     }
-                                    if root.typing && root.current.kind == 1: Caption {
-                                        text: @tr("{} typing…", root.typing-who);
-                                        color: Tokens.pine;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                        horizontal-stretch: 1;
-                                        accessible-label: @tr("{} typing", root.typing-who);
-                                    }
-                                    if !(root.typing && root.current.kind <= 1): Caption {
-                                        text: root.current.kind == 2
-                                            ? @tr("Only you, on your devices")
-                                            : root.current.kind == 1
-                                            ? root.current.members + (root.on-record ? @tr(" people · On the record") : @tr(" people · Off the record"))
-                                            : (root.current.met ? @tr("Met in person") : root.current.verified ? @tr("Checked") : @tr("Not checked yet")) + (root.on-record ? @tr(" · On the record") : @tr(" · Off the record"));
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                        horizontal-stretch: 1;
-                                    }
+                                }
+                                TouchArea {
+                                    enabled: root.current.state == 2;
+                                    mouse-cursor: root.current.state == 2 ? pointer : default;
+                                    clicked => { root.open-sheet(Sheet.conversation); }
                                 }
                             }
                             if root.current.state == 2: VerticalLayout {
@@ -2914,10 +2926,10 @@ export component AppWindow inherits Window {
                                     clicked => { root.call-route-video = true; root.call-route-warned = false; root.sheet = Sheet.call-route; }
                                 }
                             }
-                            if root.current.state == 2 && root.current.kind == 0: VerticalLayout {
+                            if root.wide && root.current.state == 2 && root.current.kind == 0: VerticalLayout {
                                 alignment: center;
                                 QuietButton {
-                                    text: !root.wide ? @tr("Code") : root.current.verified ? @tr("Security code") : @tr("Check code");
+                                    text: root.current.verified ? @tr("Security code") : @tr("Check code");
                                     clicked => { root.open-sheet(Sheet.check-code); }
                                 }
                             }
@@ -3062,11 +3074,18 @@ export component AppWindow inherits Window {
                             Notice {
                                 title: @tr("{} wants to talk", root.current.name);
                                 text: @tr("You haven't talked before. They can't see whether you've read this until you accept. The name is what they typed; check their security code before sharing anything private.");
+                                // Two rows: four buttons in one were wider than
+                                // a phone, and pushed the card's text and
+                                // "Report" past its edge.
                                 HorizontalLayout {
                                     spacing: Tokens.space-s;
                                     alignment: start;
                                     PrimaryButton { text: @tr("Accept"); clicked => { root.accept(root.current-id); } }
                                     QuietButton { text: @tr("Delete"); danger: true; clicked => { root.decline(root.current-id); } }
+                                }
+                                HorizontalLayout {
+                                    spacing: Tokens.space-s;
+                                    alignment: start;
                                     QuietButton {
                                         text: @tr("Block");
                                         danger: true;
@@ -3096,147 +3115,165 @@ export component AppWindow inherits Window {
                     if root.current.state == 2 && root.selected-seq != "": Rectangle {
                         background: Tokens.surface;
                         Rectangle { y: 0; height: 1px; background: Tokens.hairline; }
-                        HorizontalLayout {
+                        VerticalLayout {
                             padding-left: Tokens.space-m;
                             padding-right: Tokens.space-m;
                             padding-top: Tokens.space-s;
                             spacing: Tokens.space-xs;
-                            for e in root.current.kind == 2 ? [] : ["👍", "❤", "😂", "😮", "😢", "🙏"]: Rectangle {
-                                width: Tokens.space-touch-target-min;
-                                height: Tokens.space-touch-target-min;
-                                border-radius: Tokens.radius-control;
-                                background: react-touch.has-hover ? Tokens.bubble-in : transparent;
-                                accessible-role: button;
-                                accessible-label: @tr("React {}", e);
-                                accessible-action-default => {
-                                    root.react(root.current-id, root.selected-seq, e);
-                                    root.selected-seq = "";
-                                }
-                                Text {
-                                    text: e;
-                                    font-size: 24px;
-                                    color: Tokens.text;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-                                react-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
+                            // Reactions, then the actions on a row of their own:
+                            // in one row the actions ran off a phone's screen.
+                            HorizontalLayout {
+                                spacing: Tokens.space-xs;
+                                alignment: start;
+                                for e in root.current.kind == 2 ? [] : ["👍", "❤", "😂", "😮", "😢", "🙏"]: Rectangle {
+                                    width: Tokens.space-touch-target-min;
+                                    height: Tokens.space-touch-target-min;
+                                    border-radius: Tokens.radius-control;
+                                    background: react-touch.has-hover ? Tokens.bubble-in : transparent;
+                                    accessible-role: button;
+                                    accessible-label: @tr("React {}", e);
+                                    accessible-action-default => {
                                         root.react(root.current-id, root.selected-seq, e);
                                         root.selected-seq = "";
                                     }
-                                }
-                            }
-                            if root.current.kind != 2: QuietButton {
-                                text: "+";
-                                accessible-label: @tr("More reactions");
-                                clicked => { root.react-seq = root.selected-seq; root.sheet = Sheet.emoji; }
-                            }
-                            Rectangle { horizontal-stretch: 1; }
-                            for m in root.messages: HorizontalLayout {
-                                spacing: Tokens.space-xs;
-                                if m.seq == root.selected-seq && m.my-reaction != "": QuietButton {
-                                    text: @tr("Take back {}", m.my-reaction);
-                                    accessible-label: @tr("Take back your reaction");
-                                    clicked => {
-                                        root.react(root.current-id, m.seq, "");
-                                        root.selected-seq = "";
+                                    Text {
+                                        text: e;
+                                        font-size: 24px;
+                                        color: Tokens.text;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
                                     }
-                                }
-                                if m.seq == root.selected-seq && root.current.kind != 2 && !m.deleted: QuietButton {
-                                    text: @tr("Reply");
-                                    clicked => {
-                                        root.reply-seq = m.seq;
-                                        root.reply-who = m.outgoing ? @tr("You") : m.sender != "" ? m.sender : root.current.name;
-                                        root.reply-text = m.text != "" ? m.text : m.file;
-                                        root.editing-seq = "";
-                                        root.selected-seq = "";
-                                    }
-                                }
-                                if m.seq == root.selected-seq && !m.deleted && !m.sticker && m.poll-state == 0 && m.location == "" && m.contact-name == "": QuietButton {
-                                    text: @tr("Forward");
-                                    clicked => {
-                                        root.forward-seq = m.seq;
-                                        root.selected-seq = "";
-                                        root.sheet = Sheet.forward;
-                                    }
-                                }
-                                if m.seq == root.selected-seq && root.current.kind != 2: QuietButton {
-                                    text: m.pinned ? @tr("Unpin") : @tr("Pin");
-                                    accessible-label: m.pinned ? @tr("Unpin for everyone") : @tr("Pin for everyone");
-                                    clicked => {
-                                        root.pin(root.current-id, m.seq, !m.pinned);
-                                        root.selected-seq = "";
-                                    }
-                                }
-                                if m.seq == root.selected-seq && m.can-edit: QuietButton {
-                                    text: @tr("Edit");
-                                    clicked => {
-                                        root.editing-seq = m.seq;
-                                        root.draft = m.text;
-                                        root.selected-seq = "";
-                                    }
-                                }
-                                if m.seq == root.selected-seq && m.outgoing && !m.deleted && root.confirm-delete-seq != m.seq: QuietButton {
-                                    text: @tr("Delete");
-                                    danger: true;
-                                    accessible-label: root.current.kind == 2 ? @tr("Delete note") : @tr("Delete for everyone");
-                                    clicked => {
-                                        if root.current.kind == 2 {
-                                            root.delete-message(root.current-id, m.seq);
+                                    react-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.react(root.current-id, root.selected-seq, e);
                                             root.selected-seq = "";
-                                        } else {
-                                            root.confirm-delete-seq = m.seq;
                                         }
                                     }
                                 }
-                                // Delete for everyone is a request: said so before.
-                                if m.seq == root.selected-seq && root.confirm-delete-seq == m.seq: VerticalLayout {
+                                if root.current.kind != 2: QuietButton {
+                                    text: "+";
+                                    accessible-label: @tr("More reactions");
+                                    clicked => { root.react-seq = root.selected-seq; root.sheet = Sheet.emoji; }
+                                }
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                for m in root.messages: HorizontalLayout {
                                     spacing: Tokens.space-xs;
-                                    Secondary { text: @tr("Their app deletes it if it cooperates. Someone may already have copied, saved or seen it."); }
-                                    HorizontalLayout {
-                                        spacing: Tokens.space-s;
-                                        QuietButton {
-                                            text: @tr("Delete for everyone");
-                                            danger: true;
-                                            clicked => {
+                                    if m.seq == root.selected-seq && m.my-reaction != "": QuietButton {
+                                        pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                        text: @tr("Take back {}", m.my-reaction);
+                                        accessible-label: @tr("Take back your reaction");
+                                        clicked => {
+                                            root.react(root.current-id, m.seq, "");
+                                            root.selected-seq = "";
+                                        }
+                                    }
+                                    if m.seq == root.selected-seq && root.current.kind != 2 && !m.deleted: QuietButton {
+                                        pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                        text: @tr("Reply");
+                                        clicked => {
+                                            root.reply-seq = m.seq;
+                                            root.reply-who = m.outgoing ? @tr("You") : m.sender != "" ? m.sender : root.current.name;
+                                            root.reply-text = m.text != "" ? m.text : m.file;
+                                            root.editing-seq = "";
+                                            root.selected-seq = "";
+                                        }
+                                    }
+                                    if m.seq == root.selected-seq && !m.deleted && !m.sticker && m.poll-state == 0 && m.location == "" && m.contact-name == "": QuietButton {
+                                        pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                        text: @tr("Forward");
+                                        clicked => {
+                                            root.forward-seq = m.seq;
+                                            root.selected-seq = "";
+                                            root.sheet = Sheet.forward;
+                                        }
+                                    }
+                                    if m.seq == root.selected-seq && root.current.kind != 2: QuietButton {
+                                        pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                        text: m.pinned ? @tr("Unpin") : @tr("Pin");
+                                        accessible-label: m.pinned ? @tr("Unpin for everyone") : @tr("Pin for everyone");
+                                        clicked => {
+                                            root.pin(root.current-id, m.seq, !m.pinned);
+                                            root.selected-seq = "";
+                                        }
+                                    }
+                                    if m.seq == root.selected-seq && m.can-edit: QuietButton {
+                                        pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                        text: @tr("Edit");
+                                        clicked => {
+                                            root.editing-seq = m.seq;
+                                            root.draft = m.text;
+                                            root.selected-seq = "";
+                                        }
+                                    }
+                                    if m.seq == root.selected-seq && m.outgoing && !m.deleted && root.confirm-delete-seq != m.seq: QuietButton {
+                                        pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                        text: @tr("Delete");
+                                        danger: true;
+                                        accessible-label: root.current.kind == 2 ? @tr("Delete note") : @tr("Delete for everyone");
+                                        clicked => {
+                                            if root.current.kind == 2 {
                                                 root.delete-message(root.current-id, m.seq);
-                                                root.confirm-delete-seq = "";
                                                 root.selected-seq = "";
+                                            } else {
+                                                root.confirm-delete-seq = m.seq;
                                             }
                                         }
-                                        QuietButton { text: @tr("Cancel"); clicked => { root.confirm-delete-seq = ""; } }
                                     }
-                                }
-                                if m.seq == root.selected-seq && m.file != "" && !m.voice && root.confirm-open-seq != m.seq: QuietButton {
-                                    text: @tr("Open with…");
-                                    clicked => { root.confirm-open-seq = m.seq; }
-                                }
-                                if m.seq == root.selected-seq && root.confirm-open-seq == m.seq: VerticalLayout {
-                                    spacing: Tokens.space-xs;
-                                    Secondary {
-                                        text: @tr("Files can contain harmful content, and another app may not protect it as Enclave does. Open it only if you trust who sent it and know what it is.");
-                                        wrap: word-wrap;
-                                    }
-                                    HorizontalLayout {
-                                        spacing: Tokens.space-s;
-                                        QuietButton {
-                                            text: @tr("Open");
-                                            clicked => {
-                                                root.open-file(root.current-id, m.seq);
-                                                root.confirm-open-seq = "";
-                                                root.selected-seq = "";
+                                    // Delete for everyone is a request: said so before.
+                                    if m.seq == root.selected-seq && root.confirm-delete-seq == m.seq: VerticalLayout {
+                                        spacing: Tokens.space-xs;
+                                        Secondary { text: @tr("Their app deletes it if it cooperates. Someone may already have copied, saved or seen it."); }
+                                        HorizontalLayout {
+                                            spacing: Tokens.space-s;
+                                            QuietButton {
+                                                pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                                text: @tr("Delete for everyone");
+                                                danger: true;
+                                                clicked => {
+                                                    root.delete-message(root.current-id, m.seq);
+                                                    root.confirm-delete-seq = "";
+                                                    root.selected-seq = "";
+                                                }
                                             }
+                                            QuietButton { text: @tr("Cancel"); clicked => { root.confirm-delete-seq = ""; } }
                                         }
-                                        QuietButton { text: @tr("Cancel"); clicked => { root.confirm-open-seq = ""; } }
                                     }
-                                }
-                                if m.seq == root.selected-seq && m.file != "": QuietButton {
-                                    text: @tr("Save");
-                                    accessible-label: @tr("Save {}", m.file);
-                                    clicked => {
-                                        root.save-file(root.current-id, m.seq);
-                                        root.selected-seq = "";
+                                    if m.seq == root.selected-seq && m.file != "" && !m.voice && root.confirm-open-seq != m.seq: QuietButton {
+                                        pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                        text: @tr("Open with…");
+                                        clicked => { root.confirm-open-seq = m.seq; }
+                                    }
+                                    if m.seq == root.selected-seq && root.confirm-open-seq == m.seq: VerticalLayout {
+                                        spacing: Tokens.space-xs;
+                                        Secondary {
+                                            text: @tr("Files can contain harmful content, and another app may not protect it as Enclave does. Open it only if you trust who sent it and know what it is.");
+                                            wrap: word-wrap;
+                                        }
+                                        HorizontalLayout {
+                                            spacing: Tokens.space-s;
+                                            QuietButton {
+                                                pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                                text: @tr("Open");
+                                                clicked => {
+                                                    root.open-file(root.current-id, m.seq);
+                                                    root.confirm-open-seq = "";
+                                                    root.selected-seq = "";
+                                                }
+                                            }
+                                            QuietButton { text: @tr("Cancel"); clicked => { root.confirm-open-seq = ""; } }
+                                        }
+                                    }
+                                    if m.seq == root.selected-seq && m.file != "": QuietButton {
+                                        pad: root.wide ? Tokens.space-m : Tokens.space-s;
+                                        text: @tr("Save");
+                                        accessible-label: @tr("Save {}", m.file);
+                                        clicked => {
+                                            root.save-file(root.current-id, m.seq);
+                                            root.selected-seq = "";
+                                        }
                                     }
                                 }
                             }
@@ -3664,6 +3701,10 @@ export component AppWindow inherits Window {
             if root.current.kind == 0 && root.current.state == 2: HorizontalLayout {
                 spacing: Tokens.space-s;
                 alignment: start;
+                QuietButton {
+                    text: root.current.verified ? @tr("Security code") : @tr("Check security code");
+                    clicked => { root.open-sheet(Sheet.check-code); }
+                }
                 QuietButton {
                     text: @tr("Video call");
                     clicked => { root.call-route-video = true; root.call-route-warned = false; root.sheet = Sheet.call-route; }

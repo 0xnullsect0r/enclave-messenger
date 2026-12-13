@@ -367,6 +367,35 @@ fn group_fixture(base: &Snapshot) -> Snapshot {
     g
 }
 
+/// Labelled elements that reach past the window's left or right side (a
+/// row too wide for a phone pushes its card's text and buttons off it).
+/// Elements in a sheet that is closed or a list scrolled sideways may show
+/// up too: read the list, don't fail on it.
+#[cfg(feature = "layout-check")]
+fn overflow(ui: &AppWindow, width: f32) -> Vec<String> {
+    use i_slint_backend_testing::ElementQuery;
+    let mut out = Vec::new();
+    for e in ElementQuery::from_root(ui).match_descendants().find_all() {
+        let label = e.accessible_label().unwrap_or_default();
+        if label.is_empty() {
+            continue;
+        }
+        let (p, s) = (e.absolute_position(), e.size());
+        if s.width <= 0.5 || s.height <= 0.5 {
+            continue;
+        }
+        if p.x < -0.5 || p.x + s.width > width + 0.5 {
+            out.push(format!(
+                "{:?} x {:.0}..{:.0} (window {width:.0})",
+                label.chars().take(60).collect::<String>(),
+                p.x,
+                p.x + s.width
+            ));
+        }
+    }
+    out
+}
+
 fn render(
     window: &MinimalSoftwareWindow,
     ui: &AppWindow,
@@ -486,7 +515,7 @@ fn main() -> Result<(), slint::PlatformError> {
         {
             ui.global::<Tokens>().set_text_scale(scale);
         }
-        let shot = |name: &str, size| {
+        let shot = |name: &str, size: (u32, u32)| {
             if only.is_empty() || only.iter().any(|o| o == name) {
                 render(
                     &window,
@@ -495,6 +524,27 @@ fn main() -> Result<(), slint::PlatformError> {
                     scale,
                     &out.join(format!("{name}-{mode}.png")),
                 );
+                #[cfg(feature = "layout-check")]
+                if std::env::var_os("ENCLAVE_SHOT_OVERFLOW").is_some() {
+                    for line in overflow(&ui, size.0 as f32) {
+                        println!("{name}: {line}");
+                    }
+                    // A screen shot only at desktop size is checked as a
+                    // phone shows it too (the request card's buttons ran off
+                    // a phone and no shot showed it).
+                    if size.0 > phone.0 {
+                        render(
+                            &window,
+                            &ui,
+                            phone,
+                            scale,
+                            &out.join(format!("{name}-asphone-{mode}.png")),
+                        );
+                        for line in overflow(&ui, phone.0 as f32) {
+                            println!("{name}-asphone: {line}");
+                        }
+                    }
+                }
             }
         };
 
