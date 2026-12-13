@@ -182,8 +182,13 @@ export component PrimaryButton inherits Rectangle {
     in property <bool> working: false;
     callback clicked();
     property <length> spinner-room: root.working ? 2 * (16px + Tokens.space-s) : 0px;
-    min-height: Tokens.space-touch-target-min;
-    min-width: label.preferred-width + 2 * Tokens.space-l + root.spinner-room;
+    // As wide as its label where there is room; where there isn't (a
+    // phone, large text, a long translation) the label wraps instead of
+    // pushing the row off the screen.
+    // Short labels never wrap; a long one may, down to 160px.
+    min-width: max(Tokens.space-touch-target-min, min(measure.preferred-width + 2 * Tokens.space-l, 160px)) + root.spinner-room;
+    preferred-width: measure.preferred-width + 2 * Tokens.space-l + root.spinner-room;
+    min-height: max(Tokens.space-touch-target-min, label.preferred-height + 2 * Tokens.space-s);
     border-radius: Tokens.radius-control;
     property <color> base: root.danger ? Tokens.danger : Tokens.pine;
     background: !root.enabled ? Tokens.hairline : touch.pressed ? root.base.darker(20%) : touch.has-hover ? root.base.darker(8%) : root.base;
@@ -192,13 +197,24 @@ export component PrimaryButton inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
 
+    // The label on one line, unseen: the button's width as it always was.
+    measure := Text {
+        visible: false;
+        text: root.text;
+        font-size: Tokens.type-body;
+        font-weight: 600;
+    }
     label := Text {
+        x: Tokens.space-l + root.spinner-room / 2;
+        width: max(0px, parent.width - 2 * Tokens.space-l - root.spinner-room);
         text: root.text;
         font-size: Tokens.type-body;
         font-weight: 600;
         color: !root.enabled ? Tokens.text-muted : root.danger ? Tokens.surface : Tokens.on-pine;
         horizontal-alignment: center;
         vertical-alignment: center;
+        wrap: root.width < self.wanted ? word-wrap : no-wrap;
+        property <length> wanted: measure.preferred-width + 2 * Tokens.space-l + root.spinner-room - 0.5px;
     }
     if root.working: Spinner {
         x: (parent.width - label.preferred-width) / 2 - self.width - Tokens.space-s;
@@ -239,8 +255,12 @@ export component QuietButton inherits Rectangle {
     // Room on each side of the label (less where a row of them must fit a phone).
     in property <length> pad: Tokens.space-m;
     callback clicked();
-    min-height: Tokens.space-touch-target-min;
-    min-width: max(Tokens.space-touch-target-min, label.preferred-width + 2 * root.pad);
+    // As wide as its label where there is room, else the label wraps
+    // (see PrimaryButton).
+    // Short labels never wrap; a long one may, down to 160px.
+    min-width: max(Tokens.space-touch-target-min, min(measure.preferred-width + 2 * root.pad, 160px));
+    preferred-width: max(Tokens.space-touch-target-min, measure.preferred-width + 2 * root.pad);
+    min-height: max(Tokens.space-touch-target-min, label.preferred-height + 2 * Tokens.space-xs);
     border-radius: Tokens.radius-control;
     border-width: root.outlined ? 1px : 0px;
     border-color: Tokens.text-muted;
@@ -249,13 +269,24 @@ export component QuietButton inherits Rectangle {
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
 
+    // The label on one line, unseen: the button's width as it always was.
+    measure := Text {
+        visible: false;
+        text: root.text;
+        font-size: Tokens.type-body;
+        font-weight: 600;
+    }
     label := Text {
+        x: root.pad;
+        width: max(0px, parent.width - 2 * root.pad);
         text: root.text;
         font-size: Tokens.type-body;
         font-weight: 600;
         color: root.danger ? Tokens.danger : Tokens.pine;
         horizontal-alignment: center;
         vertical-alignment: center;
+        wrap: root.width < self.wanted ? word-wrap : no-wrap;
+        property <length> wanted: measure.preferred-width + 2 * root.pad - 0.5px;
     }
     touch := TouchArea {
         enabled: root.enabled;

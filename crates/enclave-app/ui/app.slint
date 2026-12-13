@@ -2867,7 +2867,8 @@ export component AppWindow inherits Window {
                                 TouchArea {
                                     enabled: root.current.state == 2;
                                     mouse-cursor: root.current.state == 2 ? pointer : default;
-                                    clicked => { root.open-sheet(Sheet.conversation); }
+                                    // A group's name opens its members (no room for a Members button on a phone).
+                                    clicked => { root.open-sheet(root.current.kind == 1 ? Sheet.members : Sheet.conversation); }
                                 }
                             }
                             if root.current.state == 2: VerticalLayout {
@@ -2901,7 +2902,7 @@ export component AppWindow inherits Window {
                                     clicked => { root.start-group-call(root.current-id, true); }
                                 }
                             }
-                            if root.current.kind == 1: VerticalLayout {
+                            if root.wide && root.current.kind == 1: VerticalLayout {
                                 alignment: center;
                                 QuietButton {
                                     text: @tr("Members");
