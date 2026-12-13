@@ -478,6 +478,10 @@ msgid "Backup"
 msgstr "[Báçkúp··]"
 
 #: ui/app.slint
+msgid "Backup file: {}"
+msgstr "[Báçkúp fílé: ·····{}]"
+
+#: ui/app.slint
 msgid "Backup route: slower to hide who you talk to"
 msgstr "[Báçkúp róúté: slówér tó hídé whó ýóú tálk tó·················]"
 
@@ -888,6 +892,10 @@ msgstr "[Çhóósé ýóúr báçkúp·······]"
 #: ui/app.slint
 msgid "Choose your backup file"
 msgstr "[Çhóósé ýóúr báçkúp fílé·········]"
+
+#: ui/app.slint
+msgid "Choose your backup file…"
+msgstr "[Çhóósé ýóúr báçkúp fílé…·········]"
 
 #: enclave-app/src/shell.rs
 msgid "Choose your photo"
@@ -4836,6 +4844,10 @@ msgstr "[Úsé ít··]"
 #: ui/app.slint
 msgid "Use my location"
 msgstr "[Úsé mý lóçátíóñ······]"
+
+#: ui/app.slint
+msgid "Use my server's"
+msgstr "[Úsé mý sérvér's······]"
 
 #: ui/app.slint
 msgid "Use the private route"

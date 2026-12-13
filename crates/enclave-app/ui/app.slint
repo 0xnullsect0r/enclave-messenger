@@ -1647,6 +1647,8 @@ export component AppWindow inherits Window {
     in-out property <string> restore-s4;
     in-out property <string> restore-s5;
     in-out property <string> restore-file;
+    // The chosen backup file's name (set with restore-file when picked).
+    in-out property <string> restore-name;
     callback restore(string, string, string, string, string, string, string);
     callback save-backup(bool);
     callback set-server-backup(bool);
@@ -2002,10 +2004,21 @@ export component AppWindow inherits Window {
                         Field { placeholder: @tr("Share 3 (if needed)"); mono: true; text <=> root.restore-s3; }
                         Field { placeholder: @tr("Share 4 (if needed)"); mono: true; text <=> root.restore-s4; }
                         Field { placeholder: @tr("Share 5 (if needed)"); mono: true; text <=> root.restore-s5; }
-                        HorizontalLayout {
+                        if root.wide: HorizontalLayout {
                             spacing: Tokens.space-s;
                             Field { placeholder: @tr("Path to your backup file (or leave empty for the one on your server)"); mono: true; text <=> root.restore-file; horizontal-stretch: 1; }
                             QuietButton { text: @tr("Choose…"); outlined: true; accessible-label: @tr("Choose your backup file"); clicked => { root.browse(0); } }
+                        }
+                        // A phone has no paths to type: one button, and the file's name.
+                        if !root.wide: QuietButton {
+                            text: root.restore-file == "" ? @tr("Choose your backup file…") : @tr("Choose another…");
+                            outlined: true;
+                            clicked => { root.browse(0); }
+                        }
+                        if !root.wide && root.restore-file != "": HorizontalLayout {
+                            spacing: Tokens.space-s;
+                            Caption { text: @tr("Backup file: {}", root.restore-name != "" ? root.restore-name : root.restore-file); wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                            QuietButton { text: @tr("Use my server's"); clicked => { root.restore-file = ""; root.restore-name = ""; } }
                         }
                         if root.restore-file == "" && root.home-label != "": HorizontalLayout {
                             spacing: Tokens.space-s;

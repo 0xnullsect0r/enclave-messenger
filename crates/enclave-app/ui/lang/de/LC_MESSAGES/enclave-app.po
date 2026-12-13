@@ -478,6 +478,10 @@ msgid "Backup"
 msgstr ""
 
 #: ui/app.slint
+msgid "Backup file: {}"
+msgstr ""
+
+#: ui/app.slint
 msgid "Backup route: slower to hide who you talk to"
 msgstr ""
 
@@ -887,6 +891,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Choose your backup file"
+msgstr ""
+
+#: ui/app.slint
+msgid "Choose your backup file…"
 msgstr ""
 
 #: enclave-app/src/shell.rs
@@ -4835,6 +4843,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Use my location"
+msgstr ""
+
+#: ui/app.slint
+msgid "Use my server's"
 msgstr ""
 
 #: ui/app.slint

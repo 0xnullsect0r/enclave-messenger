@@ -564,13 +564,24 @@ fn put_code(ui: &AppWindow, target: i32, code: &str) {
 }
 
 /// Put chosen files into the path field `what` names (see `browse`).
+/// A path's last part, for showing a picked file by its name.
+fn file_name(path: &str) -> String {
+    std::path::Path::new(path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 fn put_paths(ui: &AppWindow, what: i32, paths: &[String]) {
     if paths.is_empty() {
         return;
     }
     let joined: slint::SharedString = paths.join("; ").into();
     match what {
-        0 => ui.set_restore_file(joined),
+        0 => {
+            ui.set_restore_name(file_name(&paths[0]).into());
+            ui.set_restore_file(joined);
+        }
         1 => ui.set_check_file(joined),
         3 => ui.set_pack_paths(joined),
         // Our profile photo: used at once.
@@ -585,11 +596,7 @@ fn put_paths(ui: &AppWindow, what: i32, paths: &[String]) {
         _ => {
             // The name alone for the phone's sheet (the path is the
             // platform's copy, somewhere in its cache).
-            let name = std::path::Path::new(&paths[0])
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            ui.set_attach_name(name.into());
+            ui.set_attach_name(file_name(&paths[0]).into());
             ui.set_attach_path(joined);
         }
     }

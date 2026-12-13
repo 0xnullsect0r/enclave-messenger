@@ -1262,6 +1262,7 @@ fn main() -> Result<(), slint::PlatformError> {
             "academic acid acrobat romp academic hunting clay dream luck fumes".into(),
         );
         ui.set_restore_file("/home/robin/Downloads/Enclave backup 2026-09-12.enclave".into());
+        ui.set_restore_name("Enclave backup 2026-09-12.enclave".into());
         shot("35-restore-phone", phone);
         ui.set_restore_s1("".into());
         ui.set_restore_file("".into());
