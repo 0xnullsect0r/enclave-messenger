@@ -132,9 +132,7 @@ impl Client {
             host,
             &mut self.rng,
         )?;
-        for (id, chunk) in &chunks {
-            self.put_chunk(&host, *id, chunk, now).await?;
-        }
+        self.put_chunks(&host, &chunks, now).await?;
         let pointer = seal::seal(&s.key, POINTER_AD, &att.encode(), &mut self.rng)?;
         self.rpc
             .dir_put(

@@ -165,9 +165,7 @@ impl Client {
     ) -> Result<Attachment> {
         let host = self.profile.server;
         let (att, chunks) = files::seal_file(data, name, mime, host, &mut self.rng)?;
-        for (id, chunk) in &chunks {
-            self.put_chunk(&host, *id, chunk, now).await?;
-        }
+        self.put_chunks(&host, &chunks, now).await?;
         // Our own copy: shown here, and uploaded again when it ages.
         self.store
             .put(NS_FILES, &att.hash[..32], data, &mut self.rng)?;

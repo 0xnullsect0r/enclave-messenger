@@ -45,6 +45,11 @@ type Got = std::pin::Pin<
     Box<dyn std::future::Future<Output = (u32, Result<(Status, Option<DirReply>)>)> + Send>,
 >;
 
+/// Blob chunks of one upload on their way at once
+/// ([`Rpc::blob_put_many`]): enough to fill the shaper's bursts, few enough
+/// that a stalled bridge isn't handed a whole file at once.
+const BLOB_WINDOW: usize = 24;
+
 /// Status polls for one answer before giving up (`Rpc::fetch_answer`).
 /// Each is a round trip through the mixnet (and, shaped, waits for its
 /// poll slot), so they pace themselves: a minute or more in all.
@@ -115,6 +120,61 @@ impl Rpc {
             && let Some(f) = &self.progress
         {
             f(part_of(kind, up), done, total);
+        }
+    }
+
+    /// Upload blob chunks under the allocation `alloc`, several at once
+    /// (at most [`BLOB_WINDOW`] on their way), as [`Rpc::dir_put`] does:
+    /// one after another, each a round trip over Tor, the 1.4 MB package
+    /// that links a device (about a hundred chunks) took five minutes.
+    /// The server's status for each chunk, in order; a chunk sent again
+    /// after its answer was lost and found already there (`Denied`: its id
+    /// is ours, from a secret only we hold) counts as `Ok`. `done(n)` is
+    /// told as chunks are answered.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn blob_put_many(
+        &mut self,
+        server: &ServerId,
+        alloc: [u8; 32],
+        chunks: &[([u8; 32], Vec<u8>)],
+        now: u64,
+        rng: &mut HedgedRng,
+        done: &(dyn Fn(u32) + Send + Sync),
+    ) -> Result<Vec<Status>> {
+        type Put =
+            std::pin::Pin<Box<dyn std::future::Future<Output = (usize, Result<Status>)> + Send>>;
+        let key = self.key(server, now).await?;
+        let stalled = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let mut statuses = vec![Status::Ok; chunks.len()];
+        let mut next = 0;
+        let mut answered = 0;
+        let mut sending: Vec<Put> = Vec::with_capacity(BLOB_WINDOW);
+        loop {
+            while sending.len() < BLOB_WINDOW && next < chunks.len() {
+                let (id, data) = &chunks[next];
+                let h = RequestHeader {
+                    op: Op::BlobPut,
+                    flags: FLAG_DEFER,
+                    mailbox: *id,
+                    token: alloc,
+                };
+                let mut own = HedgedRng::with_hedge(rng.array("rpc/blob-hedge")?);
+                let (transport, key, server) = (Arc::clone(&self.transport), key.clone(), *server);
+                let (data, stalled, i) = (data.clone(), Arc::clone(&stalled), next);
+                sending.push(Box::pin(async move {
+                    let r =
+                        blob_tried(&*transport, &key, &server, h, &data, &mut own, &stalled).await;
+                    (i, r)
+                }));
+                next += 1;
+            }
+            if sending.is_empty() {
+                return Ok(statuses);
+            }
+            let (i, r) = next_done(&mut sending).await;
+            statuses[i] = r?;
+            answered += 1;
+            done(answered);
         }
     }
 
@@ -818,6 +878,49 @@ async fn chunk_tried(
                 }
             }
             r => return r,
+        }
+    }
+}
+
+/// One blob chunk (`h` its `BlobPut` header), sent again (up to
+/// [`CHUNK_TRIES`]) when its answer didn't come, as [`chunk_tried`]. A
+/// repeat finding the chunk there (`Denied`) is the first one arrived.
+async fn blob_tried(
+    transport: &dyn Transport,
+    key: &ServerKey,
+    server: &ServerId,
+    h: RequestHeader,
+    env: &[u8],
+    rng: &mut HedgedRng,
+    stalled: &std::sync::atomic::AtomicU32,
+) -> Result<Status> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut tried = 0;
+    loop {
+        tried += 1;
+        let sent = async {
+            let (bytes, ex) = enclave_rpc::seal_request(key, &h, env, rng)?;
+            let (rh, _) = match transport.exchange_deferred(server, bytes).await? {
+                Some(reply) => ex.open_reply(&reply)?,
+                None => answer(transport, key, server, ex.status_id(), rng).await?,
+            };
+            Ok::<_, CoreError>(Status::from_u8(rh.flags))
+        };
+        match sent.await {
+            Ok(Status::Denied) if tried > 1 => {
+                stalled.store(0, Relaxed);
+                return Ok(Status::Ok);
+            }
+            Ok(s) => {
+                stalled.store(0, Relaxed);
+                return Ok(s);
+            }
+            Err(e @ CoreError::Net(_)) => {
+                if tried >= CHUNK_TRIES || stalled.fetch_add(1, Relaxed) + 1 >= STALLED {
+                    return Err(e);
+                }
+            }
+            Err(e) => return Err(e),
         }
     }
 }

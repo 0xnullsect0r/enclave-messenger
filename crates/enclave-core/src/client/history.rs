@@ -412,9 +412,7 @@ impl Client {
         now: u64,
     ) -> Result<()> {
         let host = att.host;
-        for (id, chunk) in chunks {
-            self.put_chunk(&host, *id, chunk, now).await?;
-        }
+        self.put_chunks(&host, chunks, now).await?;
         self.send_own(&Content::History(att.encode()).encode()?, now)
             .await?;
         self.store.put(

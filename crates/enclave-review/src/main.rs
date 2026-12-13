@@ -61,8 +61,9 @@ const LINK_PATIENCE: Duration = Duration::from_secs(180);
 /// A link is let finish: stopping one half way helps nobody. This only
 /// guards against one that hangs.
 const LINK_GUARD: Duration = Duration::from_secs(900);
-/// How long the page waits for a link before saying it is under way.
-const PAGE_WAIT: Duration = Duration::from_secs(90);
+/// How long the page waits for a link before saying it is under way:
+/// under the TLS proxy's 60–90 s, which otherwise answers 504 (seen at 90 s).
+const PAGE_WAIT: Duration = Duration::from_secs(50);
 /// Syncs failing in a row before the program exits for its restart
 /// (compose `restart: unless-stopped`) with Tor started afresh.
 const FAILS_BEFORE_RESTART: u32 = 10;

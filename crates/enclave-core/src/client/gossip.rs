@@ -338,9 +338,7 @@ impl Client {
             host,
             &mut self.rng,
         )?;
-        for (id, chunk) in &chunks {
-            self.put_chunk(&host, *id, chunk, now).await?;
-        }
+        self.put_chunks(&host, &chunks, now).await?;
         self.send_content(peer, &Content::KtHead(att.encode()), now)
             .await?;
         self.store.put(NS_KT_SENT, &sent, &[1], &mut self.rng)?;

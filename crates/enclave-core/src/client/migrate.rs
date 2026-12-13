@@ -376,9 +376,7 @@ impl Client {
                 server,
                 &mut self.rng,
             )?;
-            for (id, chunk) in &chunks {
-                self.put_chunk(&server, *id, chunk, now).await?;
-            }
+            self.put_chunks(&server, &chunks, now).await?;
             self.store
                 .put(NS_PROFILE, b"migration-ref", &att.encode(), &mut self.rng)?;
             step |= S_FILE;

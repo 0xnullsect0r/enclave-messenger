@@ -337,9 +337,7 @@ impl Client {
                         to,
                         &mut self.rng,
                     )?;
-                    for (id, chunk) in &chunks {
-                        self.put_chunk(&to, *id, chunk, now).await?;
-                    }
+                    self.put_chunks(&to, &chunks, now).await?;
                     let r = att.encode();
                     self.store
                         .put(NS_SECRETS, KEY_KEYS_REF, &r, &mut self.rng)?;

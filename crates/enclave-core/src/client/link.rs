@@ -799,9 +799,7 @@ impl Client {
             host,
             &mut self.rng,
         )?;
-        for (id, chunk) in &chunks {
-            self.put_chunk(&host, *id, chunk, now).await?;
-        }
+        self.put_chunks(&host, &chunks, now).await?;
         let sealed = seal::seal(
             &package_key(&offer.key),
             AD_LINK.as_bytes(),

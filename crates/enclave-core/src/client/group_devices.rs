@@ -230,9 +230,7 @@ impl Client {
                     host,
                     &mut self.rng,
                 )?;
-                for (id, chunk) in &chunks {
-                    self.put_chunk(&host, *id, chunk, now).await?;
-                }
+                self.put_chunks(&host, &chunks, now).await?;
                 let item = SyncItem::Group {
                     device: *dev,
                     attachment: att.encode(),

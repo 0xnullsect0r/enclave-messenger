@@ -765,9 +765,7 @@ impl Client {
         let now = self.now();
         let host = self.profile.server;
         let (att, chunks) = files::seal_file(data, name, mime, host, &mut self.rng)?;
-        for (id, chunk) in &chunks {
-            self.put_chunk(&host, *id, chunk, now).await?;
-        }
+        self.put_chunks(&host, &chunks, now).await?;
         let id: MsgId = self.rng.array("core/msg-id")?;
         let mut m = self.new_message(root, id, true, caption, timer, now)?;
         if view_once {
@@ -1227,28 +1225,6 @@ pub(crate) fn wipe(m: &mut Message) {
 }
 
 impl crate::rpc::Rpc {
-    /// Upload one blob chunk under an allocation (`client/blobs.rs`).
-    pub(crate) async fn blob_put(
-        &mut self,
-        server: &[u8; 16],
-        id: [u8; 32],
-        chunk: &[u8],
-        alloc: [u8; 32],
-        now: u64,
-        rng: &mut HedgedRng,
-    ) -> Result<()> {
-        let h = RequestHeader {
-            op: Op::BlobPut,
-            flags: 0,
-            mailbox: id,
-            token: alloc,
-        };
-        match self.call(server, h, chunk, now, rng).await?.status {
-            Status::Ok => Ok(()),
-            s => Err(CoreError::Server(s)),
-        }
-    }
-
     /// A `BlobAlloc` request: issue (`mailbox` and `token` an inbox here
     /// and its owner secret), redeem or ask the key (random ones).
     pub(crate) async fn blob_alloc(

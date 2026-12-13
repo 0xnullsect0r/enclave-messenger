@@ -42,33 +42,61 @@ struct Alloc {
 }
 
 impl Client {
-    /// Upload a blob chunk to `host`, under an allocation.
-    pub(crate) async fn put_chunk(
+    /// Upload a file's sealed chunks to `host`, several at once
+    /// ([`crate::rpc::Rpc::blob_put_many`]). An allocation with too few
+    /// uploads left is replaced first (the rest of it isn't worth the
+    /// split); chunks it lost (`Quota`) go again under a fresh one.
+    pub(crate) async fn put_chunks(
         &mut self,
         host: &ServerId,
-        id: [u8; 32],
-        chunk: &[u8],
+        chunks: &[([u8; 32], Vec<u8>)],
         now: u64,
     ) -> Result<()> {
-        // A second try with a fresh allocation if the server lost ours.
-        for _ in 0..2 {
+        let mut todo: Vec<([u8; 32], Vec<u8>)> = chunks.to_vec();
+        let mut fresh = false;
+        let mut lost_rounds = 0;
+        while !todo.is_empty() {
             let mut a = self.allocation(host, now).await?;
-            match self
-                .rpc
-                .blob_put(host, id, chunk, a.secret, now, &mut self.rng)
-                .await
-            {
-                Ok(()) => {
-                    a.left = a.left.saturating_sub(1);
-                    return self.save_alloc(host, &a);
-                }
-                Err(CoreError::Server(Status::Quota)) => {
-                    self.store.delete(NS_BLOB, &key(b"alloc", host, None))?;
-                }
-                Err(e) => return Err(e),
+            if (a.left as usize) < todo.len().min(api::ALLOC_CHUNKS as usize) && !fresh {
+                self.store.delete(NS_BLOB, &key(b"alloc", host, None))?;
+                a = self.allocation(host, now).await?;
+                fresh = true;
             }
+            let batch = todo.len().min(a.left as usize).max(1);
+            let statuses = self
+                .rpc
+                .blob_put_many(host, a.secret, &todo[..batch], now, &mut self.rng, &|_| {})
+                .await?;
+            let ok = statuses.iter().filter(|s| **s == Status::Ok).count() as u32;
+            if let Some(s) = statuses
+                .iter()
+                .find(|s| !matches!(s, Status::Ok | Status::Quota))
+            {
+                return Err(CoreError::Server(*s));
+            }
+            let lost: Vec<_> = todo[..batch]
+                .iter()
+                .zip(&statuses)
+                .filter(|(_, s)| **s == Status::Quota)
+                .map(|(c, _)| c.clone())
+                .collect();
+            if lost.is_empty() {
+                a.left = a.left.saturating_sub(ok);
+                self.save_alloc(host, &a)?;
+            } else {
+                // The server lost or used up our allocation: once more
+                // under a fresh one, twice at most.
+                lost_rounds += 1;
+                if lost_rounds > 2 {
+                    return Err(CoreError::Server(Status::Quota));
+                }
+                self.store.delete(NS_BLOB, &key(b"alloc", host, None))?;
+                fresh = true;
+            }
+            let rest = todo.split_off(batch);
+            todo = lost.into_iter().chain(rest).collect();
         }
-        Err(CoreError::Server(Status::Quota))
+        Ok(())
     }
 
     /// An allocation with uploads left, buying one with a token if needed.

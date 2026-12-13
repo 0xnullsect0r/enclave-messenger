@@ -279,9 +279,7 @@ impl Client {
             Some(p) => {
                 let host = self.profile.server;
                 let (att, chunks) = files::seal_file(p.bytes, p.name, p.mime, host, &mut self.rng)?;
-                for (id, chunk) in &chunks {
-                    self.put_chunk(&host, *id, chunk, now).await?;
-                }
+                self.put_chunks(&host, &chunks, now).await?;
                 // Our copy: shown here without a download.
                 self.store
                     .put(NS_FILES, &att.hash[..32], p.bytes, &mut self.rng)?;

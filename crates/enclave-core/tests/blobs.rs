@@ -154,3 +154,109 @@ async fn uploads_are_paid_with_tokens() {
         );
     }
 }
+
+/// Over Tor each chunk is a round trip of seconds, so a file's chunks go
+/// up together (`Rpc::blob_put_many`), not one after another: here every
+/// upload waits 20 ms on the wire and several are seen on their way at
+/// once. Every third chunk's answer is lost after the server kept it: sent
+/// again, it is found there and counts as done, and the file arrives
+/// whole.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_files_chunks_go_up_together() {
+    use enclave_net::transport::{ServerId, Transport};
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    struct Slow {
+        net: LocalTransport,
+        on_way: AtomicUsize,
+        most: AtomicUsize,
+        sent: AtomicUsize,
+        lose: std::sync::atomic::AtomicBool,
+    }
+    #[async_trait::async_trait]
+    impl Transport for Slow {
+        async fn exchange(&self, s: &ServerId, r: Vec<u8>) -> enclave_net::Result<Vec<u8>> {
+            self.net.exchange(s, r).await
+        }
+        async fn server_key(&self, s: &ServerId) -> enclave_net::Result<enclave_rpc::ServerKey> {
+            self.net.server_key(s).await
+        }
+        fn now(&self) -> u64 {
+            self.net.now()
+        }
+        async fn exchange_deferred(
+            &self,
+            s: &ServerId,
+            r: Vec<u8>,
+        ) -> enclave_net::Result<Option<Vec<u8>>> {
+            let big = r.len() > 10_000;
+            let n = self.on_way.fetch_add(1, SeqCst) + 1;
+            self.most.fetch_max(n, SeqCst);
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            let reply = self.net.exchange(s, r).await;
+            self.on_way.fetch_sub(1, SeqCst);
+            let reply = reply?;
+            // While losing: every third chunk's answer lost on the way back
+            // (five, all among the file's first chunks).
+            if big && self.lose.load(SeqCst) && {
+                let n = self.sent.fetch_add(1, SeqCst);
+                n % 3 == 2 && n < 15
+            } {
+                return Err(enclave_net::NetError::Unreachable("lost".into()));
+            }
+            Ok(Some(reply))
+        }
+    }
+    let net = network();
+    let wire = Arc::new(Slow {
+        net: net.clone(),
+        on_way: AtomicUsize::new(0),
+        most: AtomicUsize::new(0),
+        sent: AtomicUsize::new(0),
+        lose: std::sync::atomic::AtomicBool::new(false),
+    });
+    let (mut ada, _) = Client::create(memory(), wire.clone(), S1, "Ada")
+        .await
+        .unwrap();
+    let (mut ben, _) = Client::create(memory(), Arc::new(net.clone()), S2, "Ben")
+        .await
+        .unwrap();
+    ada.add_contact(&ben.card(), "hi").await.unwrap();
+    ben.sync().await.unwrap();
+    ben.accept(&ada.root()).await.unwrap();
+    ada.sync().await.unwrap();
+    let data: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    // A small file first: the tokens and an allocation are bought (those
+    // requests aren't sent again on their own).
+    ada.send_attachment(&ben.root(), "s", "application/octet-stream", &[7; 10], "")
+        .await
+        .unwrap();
+    wire.most.store(0, SeqCst);
+    wire.lose.store(true, SeqCst);
+    let m = ada
+        .send_attachment(
+            &ben.root(),
+            "big.bin",
+            "application/octet-stream",
+            &data,
+            "",
+        )
+        .await
+        .unwrap();
+    wire.lose.store(false, SeqCst);
+    let chunks = m.attachment.unwrap().chunks;
+    assert!(chunks > 20, "{chunks} chunks");
+    assert!(
+        wire.most.load(SeqCst) >= 8,
+        "at most {} at once",
+        wire.most.load(SeqCst)
+    );
+    ben.sync().await.unwrap();
+    let seq = ben
+        .messages(&ada.root())
+        .unwrap()
+        .into_iter()
+        .find(|m| m.attachment.as_ref().is_some_and(|a| a.name == "big.bin"))
+        .unwrap()
+        .seq;
+    assert_eq!(ben.fetch_attachment(&ada.root(), seq).await.unwrap(), data);
+}

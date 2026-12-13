@@ -59,9 +59,7 @@ impl Client {
         self.prepare_group_send(gid, now).await?;
         let host = self.profile.server;
         let (att, chunks) = files::seal_file(data, name, mime, host, &mut self.rng)?;
-        for (id, chunk) in &chunks {
-            self.put_chunk(&host, *id, chunk, now).await?;
-        }
+        self.put_chunks(&host, &chunks, now).await?;
         let id: [u8; 16] = self.rng.array("core/group-msg-id")?;
         let mut m = self.store_group_message(gid, id, None, caption, now)?;
         if view_once {
