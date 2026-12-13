@@ -232,6 +232,10 @@ msgid "Accepting the request…"
 msgstr ""
 
 #: ui/app.slint
+msgid "Account"
+msgstr ""
+
+#: ui/app.slint
 msgid "Add"
 msgstr ""
 
@@ -812,6 +816,10 @@ msgid "Choose a backup file to check"
 msgstr ""
 
 #: ui/app.slint
+msgid "Choose a backup file… (or check the one on your server)"
+msgstr ""
+
+#: ui/app.slint
 msgid "Choose a conversation"
 msgstr ""
 
@@ -969,6 +977,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Connecting… The first time takes up to a few minutes; things speed up after that."
+msgstr ""
+
+#: ui/app.slint
+msgid "Connection"
 msgstr ""
 
 #: ui/app.slint
@@ -2361,6 +2373,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Location: {} {}. "
+msgstr ""
+
+#: ui/app.slint
+msgid "Lock"
 msgstr ""
 
 #: ui/app.slint

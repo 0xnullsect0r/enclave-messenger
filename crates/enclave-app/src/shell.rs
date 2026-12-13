@@ -587,7 +587,10 @@ fn put_paths(ui: &AppWindow, what: i32, paths: &[String]) {
             ui.set_restore_name(file_name(&paths[0]).into());
             ui.set_restore_file(joined);
         }
-        1 => ui.set_check_file(joined),
+        1 => {
+            ui.set_check_name(file_name(&paths[0]).into());
+            ui.set_check_file(joined);
+        }
         3 => ui.set_pack_paths(joined),
         // Our profile photo: used at once.
         4 => ui.invoke_set_photo(paths[0].clone().into()),

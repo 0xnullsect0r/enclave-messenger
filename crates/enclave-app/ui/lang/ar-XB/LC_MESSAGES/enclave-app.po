@@ -234,6 +234,10 @@ msgid "Accepting the request…"
 msgstr "‫Accepting the request…‬"
 
 #: ui/app.slint
+msgid "Account"
+msgstr "‫Account‬"
+
+#: ui/app.slint
 msgid "Add"
 msgstr "‫Add‬"
 
@@ -814,6 +818,10 @@ msgid "Choose a backup file to check"
 msgstr "‫Choose a backup file to check‬"
 
 #: ui/app.slint
+msgid "Choose a backup file… (or check the one on your server)"
+msgstr "‫Choose a backup file… (or check the one on your server)‬"
+
+#: ui/app.slint
 msgid "Choose a conversation"
 msgstr "‫Choose a conversation‬"
 
@@ -972,6 +980,10 @@ msgstr "‫Connecting…‬"
 #: ui/app.slint
 msgid "Connecting… The first time takes up to a few minutes; things speed up after that."
 msgstr "‫Connecting… The first time takes up to a few minutes; things speed up after that.‬"
+
+#: ui/app.slint
+msgid "Connection"
+msgstr "‫Connection‬"
 
 #: ui/app.slint
 msgid "Contact you shared"
@@ -2364,6 +2376,10 @@ msgstr "‫Location‬"
 #: ui/app.slint
 msgid "Location: {} {}. "
 msgstr "‫Location: ‬{}‫ ‬{}‫. ‬"
+
+#: ui/app.slint
+msgid "Lock"
+msgstr "‫Lock‬"
 
 #: ui/app.slint
 msgid "Lock Enclave with your fingerprint or face (your phone's screen lock works too), or set a PIN. Messages keep arriving while it's locked."

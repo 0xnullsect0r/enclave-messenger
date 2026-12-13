@@ -234,6 +234,10 @@ msgid "Accepting the request…"
 msgstr "[Áççéptíñg thé réqúést…········]"
 
 #: ui/app.slint
+msgid "Account"
+msgstr "[Áççóúñt··]"
+
+#: ui/app.slint
 msgid "Add"
 msgstr "[Ádd·]"
 
@@ -814,6 +818,10 @@ msgid "Choose a backup file to check"
 msgstr "[Çhóósé á báçkúp fílé tó çhéçk···········]"
 
 #: ui/app.slint
+msgid "Choose a backup file… (or check the one on your server)"
+msgstr "[Çhóósé á báçkúp fílé… (ór çhéçk thé óñé óñ ýóúr sérvér)······················]"
+
+#: ui/app.slint
 msgid "Choose a conversation"
 msgstr "[Çhóósé á çóñvérsátíóñ········]"
 
@@ -972,6 +980,10 @@ msgstr "[Çóññéçtíñg…····]"
 #: ui/app.slint
 msgid "Connecting… The first time takes up to a few minutes; things speed up after that."
 msgstr "[Çóññéçtíñg… Thé fírst tímé tákés úp tó á féw míñútés; thíñgs spééd úp áftér thát.································]"
+
+#: ui/app.slint
+msgid "Connection"
+msgstr "[Çóññéçtíóñ····]"
 
 #: ui/app.slint
 msgid "Contact you shared"
@@ -2364,6 +2376,10 @@ msgstr "[Lóçátíóñ···]"
 #: ui/app.slint
 msgid "Location: {} {}. "
 msgstr "[Lóçátíóñ: ····{} {}. ]"
+
+#: ui/app.slint
+msgid "Lock"
+msgstr "[Lóçk·]"
 
 #: ui/app.slint
 msgid "Lock Enclave with your fingerprint or face (your phone's screen lock works too), or set a PIN. Messages keep arriving while it's locked."
