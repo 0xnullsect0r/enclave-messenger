@@ -575,6 +575,9 @@ pub struct Snapshot {
     pub app_lock: bool,
     /// Seconds without use before the app locks (0: never).
     pub lock_timeout: u32,
+    /// Seconds a screen-locked profile behind its Enclave PIN stays open
+    /// before it closes (`docs/14-storage.md` §5).
+    pub close_after: u32,
     /// A backup is kept on the home server.
     pub server_backup: bool,
     /// When it last went up (a date), or empty.
@@ -885,6 +888,8 @@ pub enum Cmd {
     SetAppLock(String),
     /// The time without use before the app locks, in seconds (0: never).
     SetLockTimeout(u32),
+    /// Seconds a screen-locked profile stays open before it closes.
+    SetCloseAfter(u32),
     /// Keep a backup on the home server, renewed weekly (or stop, and
     /// delete it) (`docs/14-storage.md` §4).
     ServerBackup(bool),
@@ -1531,6 +1536,7 @@ impl Snapshot {
             .bool(self.pin_lock)
             .bool(self.app_lock)
             .u32(self.lock_timeout)
+            .u32(self.close_after)
             .bool(self.server_backup)
             .str(&self.server_backup_at)
             .str(&self.backup_check);
@@ -1878,6 +1884,7 @@ impl Snapshot {
             pin_lock: r.bool()?,
             app_lock: r.bool()?,
             lock_timeout: r.u32()?,
+            close_after: r.u32()?,
             server_backup: r.bool()?,
             server_backup_at: r.str()?,
             backup_check: r.str()?,
@@ -2121,6 +2128,7 @@ impl Cmd {
             Cmd::SetPreviews { .. } => "SetPreviews",
             Cmd::SetAppLock { .. } => "SetAppLock",
             Cmd::SetLockTimeout { .. } => "SetLockTimeout",
+            Cmd::SetCloseAfter { .. } => "SetCloseAfter",
             Cmd::ServerBackup { .. } => "ServerBackup",
             Cmd::CheckBackup { .. } => "CheckBackup",
             Cmd::RestoreFromServer { .. } => "RestoreFromServer",
@@ -2299,6 +2307,7 @@ impl Cmd {
             Cmd::SetPreviews(on) => w.u8(76).bool(*on),
             Cmd::SetAppLock(p) => w.u8(77).str(p),
             Cmd::SetLockTimeout(t) => w.u8(79).u32(*t),
+            Cmd::SetCloseAfter(t) => w.u8(155).u32(*t),
             Cmd::ServerBackup(on) => w.u8(80).bool(*on),
             Cmd::CheckBackup(words, a) => w.u8(81).str(words).bytes(a),
             Cmd::RestoreFromServer(s) => w.u8(82).strs(s),
@@ -2480,6 +2489,7 @@ impl Cmd {
             76 => Cmd::SetPreviews(r.bool()?),
             77 => Cmd::SetAppLock(r.str()?),
             79 => Cmd::SetLockTimeout(r.u32()?),
+            155 => Cmd::SetCloseAfter(r.u32()?),
             80 => Cmd::ServerBackup(r.bool()?),
             81 => Cmd::CheckBackup(r.str()?, r.bytes()?),
             82 => Cmd::RestoreFromServer(r.strs()?),

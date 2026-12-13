@@ -127,6 +127,7 @@ pub fn label(cmd: &Cmd) -> Option<&'static str> {
         SecureAccount => "Securing your account…",
         SetAppLock(_) => "Setting your app PIN…",
         SetLockTimeout(_) => "Saving when Enclave locks…",
+        SetCloseAfter(_) => "Saving when Enclave closes…",
         ServerBackup(_) => "Changing your server backup…",
         CheckBackup(..) => "Checking your backup…",
         RestoreFromServer(_) => "Restoring your account from the server…",

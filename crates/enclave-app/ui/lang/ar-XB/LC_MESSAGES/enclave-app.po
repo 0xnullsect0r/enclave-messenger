@@ -109,6 +109,10 @@ msgstr "‫1 week‬"
 msgid "15 minutes"
 msgstr "‫15 minutes‬"
 
+#: ui/app.slint
+msgid "24 hours"
+msgstr "‫24 hours‬"
+
 #: ui/controls.slint
 msgid "4 digits"
 msgstr "‫4 digits‬"
@@ -3498,6 +3502,10 @@ msgid "Saving the file…"
 msgstr "‫Saving the file…‬"
 
 #: enclave-vault/src/labels.rs
+msgid "Saving when Enclave closes…"
+msgstr "‫Saving when Enclave closes…‬"
+
+#: enclave-vault/src/labels.rs
 msgid "Saving when Enclave locks…"
 msgstr "‫Saving when Enclave locks…‬"
 
@@ -4064,6 +4072,14 @@ msgstr "‫Stop and send‬"
 #: ui/app.slint
 msgid "Stop it"
 msgstr "‫Stop it‬"
+
+#: ui/app.slint
+msgid "Stop receiving after"
+msgstr "‫Stop receiving after‬"
+
+#: ui/app.slint
+msgid "Stop receiving after {}"
+msgstr "‫Stop receiving after ‬{}"
 
 #: ui/app.slint
 msgid "Stop sharing"
@@ -5036,6 +5052,10 @@ msgstr "‫When you're ready, share your invite link with someone you trust.‬"
 #: ui/app.slint
 msgid "Which words does your new device show?"
 msgstr "‫Which words does your new device show?‬"
+
+#: ui/app.slint
+msgid "While locked, Enclave still receives messages and calls. After this long locked it closes completely, and opens again with your PIN."
+msgstr "‫While locked, Enclave still receives messages and calls. After this long locked it closes completely, and opens again with your PIN.‬"
 
 #: ui/app.slint
 msgid "Who sees it ({})"

@@ -733,6 +733,7 @@ pub fn apply(ui: &AppWindow, s: &Snapshot, ledger: &Arc<Mutex<Ledger>>) {
     }
     ui.set_app_lock(s.app_lock);
     ui.set_lock_timeout(i32::try_from(s.lock_timeout).unwrap_or(i32::MAX));
+    ui.set_close_after(i32::try_from(s.close_after).unwrap_or(i32::MAX));
     ui.set_invites(s.invites as i32);
     ui.set_typing_setting(s.typing_setting);
     ui.set_receipts_setting(s.receipts_setting);

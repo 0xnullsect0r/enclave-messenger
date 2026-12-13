@@ -109,6 +109,10 @@ msgstr ""
 msgid "15 minutes"
 msgstr ""
 
+#: ui/app.slint
+msgid "24 hours"
+msgstr ""
+
 #: ui/controls.slint
 msgid "4 digits"
 msgstr ""
@@ -3498,6 +3502,10 @@ msgid "Saving the file…"
 msgstr ""
 
 #: enclave-vault/src/labels.rs
+msgid "Saving when Enclave closes…"
+msgstr ""
+
+#: enclave-vault/src/labels.rs
 msgid "Saving when Enclave locks…"
 msgstr ""
 
@@ -4063,6 +4071,14 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Stop it"
+msgstr ""
+
+#: ui/app.slint
+msgid "Stop receiving after"
+msgstr ""
+
+#: ui/app.slint
+msgid "Stop receiving after {}"
 msgstr ""
 
 #: ui/app.slint
@@ -5035,6 +5051,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Which words does your new device show?"
+msgstr ""
+
+#: ui/app.slint
+msgid "While locked, Enclave still receives messages and calls. After this long locked it closes completely, and opens again with your PIN."
 msgstr ""
 
 #: ui/app.slint

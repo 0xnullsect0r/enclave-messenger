@@ -414,6 +414,72 @@ async fn sandboxed_vault_keeps_its_profile() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The idle lock of a profile behind its Enclave PIN covers the screen
+/// only (`docs/14-storage.md` §5): the profile stays open (and so keeps
+/// receiving), the PIN opens it at once (no Argon2id run), a wrong one is
+/// refused, and after the close-after time the profile itself closes.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_idle_lock_covers_the_screen_and_the_profile_closes_later() {
+    let addr = dev_server().await;
+    let dir = std::env::temp_dir().join(format!("enclave-vault-sl-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let profile = dir.join("profile");
+    let (child, mut rd, mut wr) = start_vault(&dir, addr, &profile, "s1.sock").await;
+    let send = |c: Cmd| c.encode();
+    frame::write_frame(&mut wr, &send(Cmd::Create("Robin".into(), "2468".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| s.my_name == "Robin").await;
+    frame::write_frame(&mut wr, &send(Cmd::SetCloseAfter(60)))
+        .await
+        .unwrap();
+    frame::write_frame(&mut wr, &send(Cmd::SetLockTimeout(1)))
+        .await
+        .unwrap();
+    // Locked by the idle timeout: the PIN pad (not the app PIN's), and the
+    // profile still open.
+    let s = next_snapshot(&mut rd, |s| s.locked).await;
+    assert!(!s.pin_lock && s.pin_length == 4 && s.can_lock, "{s:?}");
+    assert!(s.my_name.is_empty(), "nothing shown while locked");
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("1111".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| {
+        s.locked && s.unlock_error.contains("isn't right")
+    })
+    .await;
+    let t = std::time::Instant::now();
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("2468".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| !s.locked && s.my_name == "Robin").await;
+    assert!(
+        t.elapsed() < Duration::from_secs(3),
+        "the held PIN, not an Argon2id run: {:?}",
+        t.elapsed()
+    );
+    // Locked again, and left: after a minute the profile closes.
+    let s = next_snapshot(&mut rd, |s| s.locked).await;
+    assert!(s.can_lock);
+    let s = tokio::time::timeout(
+        Duration::from_secs(120),
+        next_snapshot(&mut rd, |s| s.locked && !s.can_lock),
+    )
+    .await
+    .expect("closed after the close-after time");
+    assert_eq!(s.pin_length, 4);
+    // It opens with the PIN as at a start.
+    frame::write_frame(&mut wr, &send(Cmd::Unlock("2468".into())))
+        .await
+        .unwrap();
+    next_snapshot(&mut rd, |s| !s.locked && s.my_name == "Robin").await;
+    drop(rd);
+    drop(wr);
+    let _ = tokio::task::spawn_blocking(move || child.wait_with_output()).await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The emergency PIN on a profile closed behind its Enclave PIN: the store
 /// is tried first (one Argon2id run for the right PIN), and only a PIN that
 /// doesn't open it is checked against the emergency one, which erases.

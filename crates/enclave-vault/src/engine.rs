@@ -502,6 +502,10 @@ struct Engine {
     /// on; dropped when the profile closes. Wrong tries are counted in
     /// `lock.bin` ([`crate::lock::LockFile::wrong`]), across restarts.
     pin_held: Option<zeroize::Zeroizing<String>>,
+    /// When an idle lock covered the screen of a profile behind its Enclave
+    /// PIN (Unix seconds): the profile stays open and keeps receiving, and
+    /// closes after [`Engine::close_after`] (`docs/14-storage.md` §5).
+    screen_locked_at: Option<u64>,
     search: String,
     username_problem: String,
     meet_code: String,
@@ -635,6 +639,11 @@ const TOR_BLOCKED: &str =
 /// A phone: the fingerprint (with the phone's own screen lock behind it)
 /// is the app lock, no PIN needed.
 const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Profile setting: seconds a screen-locked profile stays open.
+const CLOSE_AFTER: &str = "close-after";
+/// 24 hours.
+const DEFAULT_CLOSE_AFTER: u32 = 86_400;
 
 /// Argon2id for the Enclave PIN (or a passphrase) and the lock's PINs on
 /// this platform (`docs/02-cryptography.md` §9): 1 GiB and 4 passes on a
@@ -1518,6 +1527,7 @@ pub async fn run_with(
         backup_check: String::new(),
         last_use: std::time::Instant::now(),
         pin_held: None,
+        screen_locked_at: None,
         search: String::new(),
         username_problem: String::new(),
         meet_code: String::new(),
@@ -1780,6 +1790,10 @@ pub async fn run_with(
                     e.push();
                 }
                 if e.idle_lock_due() {
+                    e.lock_screen();
+                    e.push();
+                }
+                if e.close_due() {
                     e.lock_now();
                     e.push();
                 }
@@ -3703,16 +3717,54 @@ impl Engine {
                     lf.as_ref()
                         .map_or(crate::lock::Entered::Neither, |l| l.entered(&passphrase))
                 };
+                // The screen of a profile behind its Enclave PIN (still
+                // open): the PIN held in memory, compared at once.
+                if self.pin_locked
+                    && self.passphrase_set
+                    && self.client.is_some()
+                    && self.pin_held.as_ref().is_some_and(|held| {
+                        use subtle::ConstantTimeEq;
+                        held.as_bytes().ct_eq(passphrase.as_bytes()).into()
+                    })
+                {
+                    self.pin_locked = false;
+                    self.screen_locked_at = None;
+                    self.locked = false;
+                    self.right_unlock();
+                    return;
+                }
                 if self.pin_locked {
                     // The window's own lock: the app PIN or the emergency one.
                     match entered(&self.lock) {
                         crate::lock::Entered::Emergency => self.emergency_erase(),
                         crate::lock::Entered::App => {
                             self.pin_locked = false;
+                            self.screen_locked_at = None;
                             self.locked = false;
                             self.right_unlock();
                         }
-                        crate::lock::Entered::Neither => self.wrong_unlock("That PIN isn't right."),
+                        // A passphrase from before the Enclave PIN (none
+                        // held): the store says (one Argon2id run).
+                        crate::lock::Entered::Neither
+                            if self.passphrase_set
+                                && self
+                                    .client
+                                    .as_ref()
+                                    .is_some_and(|c| c.is_passphrase(&passphrase)) =>
+                        {
+                            self.pin_locked = false;
+                            self.screen_locked_at = None;
+                            self.locked = false;
+                            self.right_unlock();
+                        }
+                        crate::lock::Entered::Neither => {
+                            let pin = self.lock.as_ref().is_some_and(|l| l.pin_len > 0);
+                            self.wrong_unlock(if pin || !self.passphrase_set {
+                                "That PIN isn't right."
+                            } else {
+                                "That passphrase doesn't open this profile."
+                            });
+                        }
                     }
                     return;
                 }
@@ -3755,6 +3807,14 @@ impl Engine {
                     if !self.save_lock() {
                         self.status = "Couldn't save the lock settings.".into();
                     }
+                }
+            }
+            Cmd::SetCloseAfter(t) => {
+                if let Some(c) = self.client.as_mut()
+                    && c.set_setting(CLOSE_AFTER, &t.max(60).to_be_bytes())
+                        .is_err()
+                {
+                    self.status = "Couldn't save the lock settings.".into();
                 }
             }
             Cmd::SetEmergencyPin(pin) => self.set_emergency_pin(&pin),
@@ -4173,6 +4233,7 @@ impl Engine {
                     self.unlock_error = "Not unlocked. Enter your PIN instead.".into();
                 } else if self.pin_locked {
                     self.pin_locked = false;
+                    self.screen_locked_at = None;
                     self.locked = false;
                     self.right_unlock();
                 } else {
@@ -5976,6 +6037,8 @@ impl Engine {
             // Dropping the client drops its keys and the open database.
             self.client = None;
             self.pin_held = None;
+            self.pin_locked = false;
+            self.screen_locked_at = None;
         } else if self.window_lock() {
             self.pin_locked = true;
         } else {
@@ -5987,6 +6050,45 @@ impl Engine {
         self.selected_notes = false;
         self.reveal_words = false;
         self.search.clear();
+    }
+
+    /// The idle lock: the screen only. A profile behind its Enclave PIN
+    /// stays open, so messages and calls still arrive (closing it at the
+    /// idle timeout left a locked phone deaf: Ari's call, 2026-12-13); it
+    /// closes on Lock now, a restart, or [`Self::close_after`] later.
+    fn lock_screen(&mut self) {
+        if self.passphrase_set && self.client.is_some() {
+            self.pin_locked = true;
+            self.screen_locked_at = Some(unix_now());
+            self.locked = true;
+            self.selected = None;
+            self.selected_group = None;
+            self.selected_notes = false;
+            self.reveal_words = false;
+            self.search.clear();
+        } else {
+            self.lock_now();
+        }
+    }
+
+    /// Seconds a screen-locked profile stays open (the setting
+    /// `close-after`; [`DEFAULT_CLOSE_AFTER`] by default).
+    fn close_after(&self) -> u32 {
+        self.client
+            .as_ref()
+            .and_then(|c| c.setting(CLOSE_AFTER).ok().flatten())
+            .and_then(|v| v.try_into().ok())
+            .map_or(DEFAULT_CLOSE_AFTER, u32::from_be_bytes)
+    }
+
+    /// The screen has been locked long enough: the profile closes.
+    fn close_due(&self) -> bool {
+        self.pin_locked
+            && self.passphrase_set
+            && self.client.is_some()
+            && self
+                .screen_locked_at
+                .is_some_and(|t| unix_now().saturating_sub(t) >= u64::from(self.close_after()))
     }
 
     /// Time to lock: unused for longer than the timeout, with something to
@@ -6302,8 +6404,11 @@ impl Engine {
             locked: self.locked,
             unlock_error: self.unlock_error.clone(),
             can_lock: self.passphrase_set && self.client.is_some(),
-            pin_lock: self.pin_locked,
+            // A profile behind its Enclave PIN, screen-locked but open,
+            // shows the same PIN pad as a closed one.
+            pin_lock: self.pin_locked && !self.passphrase_set,
             app_lock: self.lock.as_ref().is_some_and(|l| l.app_set),
+            close_after: self.close_after(),
             lock_timeout: self
                 .lock
                 .as_ref()

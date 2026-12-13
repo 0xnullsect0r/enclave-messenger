@@ -1247,6 +1247,10 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
         let _ = t.send(Cmd::SetLockTimeout(u32::try_from(secs).unwrap_or(0)));
     });
     let t = tx.clone();
+    ui.on_set_close_after(move |secs| {
+        let _ = t.send(Cmd::SetCloseAfter(u32::try_from(secs).unwrap_or(86_400)));
+    });
+    let t = tx.clone();
     ui.on_set_emergency_pin(move |p| {
         let _ = t.send(Cmd::SetEmergencyPin(p.to_string()));
     });

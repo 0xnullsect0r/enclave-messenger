@@ -109,6 +109,10 @@ msgstr "[1 wéék··]"
 msgid "15 minutes"
 msgstr "[15 míñútés····]"
 
+#: ui/app.slint
+msgid "24 hours"
+msgstr "[24 hóúrs···]"
+
 #: ui/controls.slint
 msgid "4 digits"
 msgstr "[4 dígíts···]"
@@ -3498,6 +3502,10 @@ msgid "Saving the file…"
 msgstr "[Sávíñg thé fílé…······]"
 
 #: enclave-vault/src/labels.rs
+msgid "Saving when Enclave closes…"
+msgstr "[Sávíñg whéñ Éñçlávé çlósés…··········]"
+
+#: enclave-vault/src/labels.rs
 msgid "Saving when Enclave locks…"
 msgstr "[Sávíñg whéñ Éñçlávé lóçks…··········]"
 
@@ -4064,6 +4072,14 @@ msgstr "[Stóp áñd séñd·····]"
 #: ui/app.slint
 msgid "Stop it"
 msgstr "[Stóp ít··]"
+
+#: ui/app.slint
+msgid "Stop receiving after"
+msgstr "[Stóp réçéívíñg áftér········]"
+
+#: ui/app.slint
+msgid "Stop receiving after {}"
+msgstr "[Stóp réçéívíñg áftér ········{}]"
 
 #: ui/app.slint
 msgid "Stop sharing"
@@ -5036,6 +5052,10 @@ msgstr "[Whéñ ýóú'ré réádý, sháré ýóúr íñvíté líñk wíth só
 #: ui/app.slint
 msgid "Which words does your new device show?"
 msgstr "[Whíçh wórds dóés ýóúr ñéw dévíçé shów?···············]"
+
+#: ui/app.slint
+msgid "While locked, Enclave still receives messages and calls. After this long locked it closes completely, and opens again with your PIN."
+msgstr "[Whílé lóçkéd, Éñçlávé stíll réçéívés mésságés áñd çálls. Áftér thís lóñg lóçkéd ít çlósés çómplétélý, áñd ópéñs ágáíñ wíth ýóúr PÍÑ.····················································]"
 
 #: ui/app.slint
 msgid "Who sees it ({})"

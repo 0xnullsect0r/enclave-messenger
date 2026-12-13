@@ -1803,6 +1803,7 @@ export component AppWindow inherits Window {
     callback lock-now();
     callback set-app-lock(string);
     callback set-lock-timeout(int);
+    callback set-close-after(int);
     callback set-emergency-pin(string);
     // The window is locked by the app PIN (not the passphrase).
     in property <bool> pin-lock;
@@ -1810,6 +1811,7 @@ export component AppWindow inherits Window {
     in property <bool> app-lock;
     // Seconds without use before Enclave locks (0: never).
     in property <int> lock-timeout: 300;
+    in property <int> close-after: 86400;
     in-out property <string> app-pin-input;
     in-out property <string> emergency-pin-input;
     callback set-passphrase(string);
@@ -5150,6 +5152,27 @@ export component AppWindow inherits Window {
                     outlined: root.lock-timeout == t.secs;
                     accessible-label: @tr("Lock after {}", t.name);
                     clicked => { root.set-lock-timeout(t.secs); }
+                }
+            }
+            // An Enclave PIN's lock covers the screen; the profile (and with
+            // it messages and calls) stays open this long after.
+            if root.can-lock && root.pin-length > 0: Caption {
+                text: @tr("Stop receiving after");
+            }
+            if root.can-lock && root.pin-length > 0: Secondary {
+                text: @tr("While locked, Enclave still receives messages and calls. After this long locked it closes completely, and opens again with your PIN.");
+            }
+            if root.can-lock && root.pin-length > 0: HorizontalLayout {
+                alignment: start;
+                spacing: Tokens.space-xs;
+                for t in [
+                    { secs: 3600, name: @tr("1 hour") }, { secs: 86400, name: @tr("24 hours") },
+                    { secs: 604800, name: @tr("1 week") },
+                ]: QuietButton {
+                    text: t.name;
+                    outlined: root.close-after == t.secs;
+                    accessible-label: @tr("Stop receiving after {}", t.name);
+                    clicked => { root.set-close-after(t.secs); }
                 }
             }
             if !root.phone && root.app-lock && !root.can-lock && root.biometric != "": SwitchRow {
