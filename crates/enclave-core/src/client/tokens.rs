@@ -26,6 +26,10 @@ const POOL_KEY: &[u8] = b"pool";
 pub const POOL_BATCH: usize = 64;
 /// Random values shuffled into each batch.
 pub const POOL_DUMMIES: usize = 16;
+/// Fewer tokens than this in the pool: a batch is registered in the
+/// background ([`Client::keep_pool`]); a hello and a refill take at most
+/// 32.
+pub const POOL_LOW: usize = 32;
 /// Tokens kept per contact for revocation and re-registration.
 pub const MAX_ISSUED: usize = 128;
 
@@ -70,6 +74,18 @@ impl Client {
         // Hand out the oldest first; new ones go to the back.
         self.token_pool.extend(fresh);
         self.save_pool()
+    }
+
+    /// Keep the pool ready (at least [`POOL_LOW`]) between other work, so
+    /// that accepting someone or refilling a contact hands out tokens at
+    /// once instead of first registering a batch over the network (that
+    /// made Accept take 14 s on a phone over Tor), and so that what is
+    /// registered when doesn't follow who was just accepted.
+    pub(crate) async fn keep_pool(&mut self, now: u64) -> Result<()> {
+        if self.token_pool.len() >= POOL_LOW {
+            return Ok(());
+        }
+        self.refill_pool(POOL_BATCH, now).await
     }
 
     /// `n` tokens for `root`, from the pool (registered first if it runs

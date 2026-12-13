@@ -1801,6 +1801,11 @@ impl Client {
         self.send_due_history(now).await?;
         events.append(&mut self.own_upkeep(now).await?);
 
+        // A pool ready for the next accept or refill. A failure doesn't
+        // fail the sync: the next round tries again, and handing out
+        // tokens still registers on demand.
+        let _ = self.keep_pool(now).await;
+
         // Token refills for contacts who have been writing without replies.
         let due: Vec<([u8; 64], usize)> = self
             .contacts
