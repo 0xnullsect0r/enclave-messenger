@@ -216,6 +216,10 @@ msgid "About Enclave"
 msgstr ""
 
 #: ui/app.slint
+msgid "About {}"
+msgstr ""
+
+#: ui/app.slint
 msgid "Accept"
 msgstr ""
 
@@ -723,6 +727,10 @@ msgstr ""
 msgid "Check now"
 msgstr ""
 
+#: ui/app.slint
+msgid "Check security code"
+msgstr ""
+
 #: enclave-vault/src/engine.rs
 msgid "Check the coordinates: latitude from -90 to 90, longitude from -180 to 180."
 msgstr ""
@@ -811,6 +819,10 @@ msgstr ""
 msgid "Choose a photo"
 msgstr ""
 
+#: ui/app.slint
+msgid "Choose a photo or file…"
+msgstr ""
+
 #: enclave-app/src/shell.rs ui/app.slint
 msgid "Choose a picture for your story"
 msgstr ""
@@ -845,6 +857,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Choose another server"
+msgstr ""
+
+#: ui/app.slint
+msgid "Choose another…"
 msgstr ""
 
 #: ui/app.slint
@@ -887,6 +903,10 @@ msgstr ""
 msgid "Chosen"
 msgstr ""
 
+#: ui/app.slint
+msgid "Chosen: {}"
+msgstr ""
+
 #: enclave-vault/src/labels.rs
 msgid "Claiming your username…"
 msgstr ""
@@ -913,10 +933,6 @@ msgstr ""
 
 #: enclave-vault/src/labels.rs
 msgid "Closing the poll…"
-msgstr ""
-
-#: ui/app.slint
-msgid "Code"
 msgstr ""
 
 #: ui/app.slint
@@ -3845,10 +3861,6 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Share a contact"
-msgstr ""
-
-#: ui/app.slint
-msgid "Share a contact instead"
 msgstr ""
 
 #: ui/app.slint

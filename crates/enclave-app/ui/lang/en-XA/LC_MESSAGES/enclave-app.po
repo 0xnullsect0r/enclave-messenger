@@ -218,6 +218,10 @@ msgid "About Enclave"
 msgstr "[Ábóút Éñçlávé·····]"
 
 #: ui/app.slint
+msgid "About {}"
+msgstr "[Ábóút ··{}]"
+
+#: ui/app.slint
 msgid "Accept"
 msgstr "[Áççépt··]"
 
@@ -725,6 +729,10 @@ msgstr "[Çhéçk mý báçkúp······]"
 msgid "Check now"
 msgstr "[Çhéçk ñów···]"
 
+#: ui/app.slint
+msgid "Check security code"
+msgstr "[Çhéçk séçúrítý çódé·······]"
+
 #: enclave-vault/src/engine.rs
 msgid "Check the coordinates: latitude from -90 to 90, longitude from -180 to 180."
 msgstr "[Çhéçk thé çóórdíñátés: látítúdé fróm -90 tó 90, lóñgítúdé fróm -180 tó 180.······························]"
@@ -813,6 +821,10 @@ msgstr "[Çhóósé á ñéw úsérñámé········]"
 msgid "Choose a photo"
 msgstr "[Çhóósé á phótó·····]"
 
+#: ui/app.slint
+msgid "Choose a photo or file…"
+msgstr "[Çhóósé á phótó ór fílé…·········]"
+
 #: enclave-app/src/shell.rs ui/app.slint
 msgid "Choose a picture for your story"
 msgstr "[Çhóósé á píçtúré fór ýóúr stórý············]"
@@ -848,6 +860,10 @@ msgstr "[Çhóósé áñ Éñçlávé PÍÑ: thís çómpútér hás ñó kéýr
 #: ui/app.slint
 msgid "Choose another server"
 msgstr "[Çhóósé áñóthér sérvér········]"
+
+#: ui/app.slint
+msgid "Choose another…"
+msgstr "[Çhóósé áñóthér…······]"
 
 #: ui/app.slint
 msgid "Choose friends"
@@ -889,6 +905,10 @@ msgstr "[Çhóósíñg ýóúr sérvér…········]"
 msgid "Chosen"
 msgstr "[Çhóséñ··]"
 
+#: ui/app.slint
+msgid "Chosen: {}"
+msgstr "[Çhóséñ: ···{}]"
+
 #: enclave-vault/src/labels.rs
 msgid "Claiming your username…"
 msgstr "[Çláímíñg ýóúr úsérñámé…·········]"
@@ -916,10 +936,6 @@ msgstr "[Çlósíñg thé íñ-pérsóñ çhéçk…···········]"
 #: enclave-vault/src/labels.rs
 msgid "Closing the poll…"
 msgstr "[Çlósíñg thé póll…······]"
-
-#: ui/app.slint
-msgid "Code"
-msgstr "[Çódé·]"
 
 #: ui/app.slint
 msgid "Code for a friend who holds part of your recovery"
@@ -3848,10 +3864,6 @@ msgstr "[Sháré 5 (íf ñéédéd)·······]"
 #: ui/app.slint
 msgid "Share a contact"
 msgstr "[Sháré á çóñtáçt······]"
-
-#: ui/app.slint
-msgid "Share a contact instead"
-msgstr "[Sháré á çóñtáçt íñstéád·········]"
 
 #: ui/app.slint
 msgid "Share a location"

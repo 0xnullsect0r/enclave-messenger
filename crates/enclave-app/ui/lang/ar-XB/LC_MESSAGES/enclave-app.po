@@ -218,6 +218,10 @@ msgid "About Enclave"
 msgstr "‫About Enclave‬"
 
 #: ui/app.slint
+msgid "About {}"
+msgstr "‫About ‬{}"
+
+#: ui/app.slint
 msgid "Accept"
 msgstr "‫Accept‬"
 
@@ -725,6 +729,10 @@ msgstr "‫Check my backup‬"
 msgid "Check now"
 msgstr "‫Check now‬"
 
+#: ui/app.slint
+msgid "Check security code"
+msgstr "‫Check security code‬"
+
 #: enclave-vault/src/engine.rs
 msgid "Check the coordinates: latitude from -90 to 90, longitude from -180 to 180."
 msgstr "‫Check the coordinates: latitude from -90 to 90, longitude from -180 to 180.‬"
@@ -813,6 +821,10 @@ msgstr "‫Choose a new username‬"
 msgid "Choose a photo"
 msgstr "‫Choose a photo‬"
 
+#: ui/app.slint
+msgid "Choose a photo or file…"
+msgstr "‫Choose a photo or file…‬"
+
 #: enclave-app/src/shell.rs ui/app.slint
 msgid "Choose a picture for your story"
 msgstr "‫Choose a picture for your story‬"
@@ -848,6 +860,10 @@ msgstr "‫Choose an Enclave PIN: this computer has no keyring, so Enclave's key
 #: ui/app.slint
 msgid "Choose another server"
 msgstr "‫Choose another server‬"
+
+#: ui/app.slint
+msgid "Choose another…"
+msgstr "‫Choose another…‬"
 
 #: ui/app.slint
 msgid "Choose friends"
@@ -889,6 +905,10 @@ msgstr "‫Choosing your server…‬"
 msgid "Chosen"
 msgstr "‫Chosen‬"
 
+#: ui/app.slint
+msgid "Chosen: {}"
+msgstr "‫Chosen: ‬{}"
+
 #: enclave-vault/src/labels.rs
 msgid "Claiming your username…"
 msgstr "‫Claiming your username…‬"
@@ -916,10 +936,6 @@ msgstr "‫Closing the in-person check…‬"
 #: enclave-vault/src/labels.rs
 msgid "Closing the poll…"
 msgstr "‫Closing the poll…‬"
-
-#: ui/app.slint
-msgid "Code"
-msgstr "‫Code‬"
 
 #: ui/app.slint
 msgid "Code for a friend who holds part of your recovery"
@@ -3848,10 +3864,6 @@ msgstr "‫Share 5 (if needed)‬"
 #: ui/app.slint
 msgid "Share a contact"
 msgstr "‫Share a contact‬"
-
-#: ui/app.slint
-msgid "Share a contact instead"
-msgstr "‫Share a contact instead‬"
 
 #: ui/app.slint
 msgid "Share a location"

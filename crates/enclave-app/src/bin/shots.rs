@@ -1121,6 +1121,14 @@ fn main() -> Result<(), slint::PlatformError> {
         shot("52-player-phone", phone);
         ui.set_sheet(Sheet::None);
         apply(&ui, &data);
+        // Sending a file from a phone: one button, the name, and
+        // questions and stickers here (not in the composer).
+        ui.set_sheet(Sheet::Attach);
+        ui.set_attach_path("/data/user/0/app/cache/pick/harbour.jpg".into());
+        ui.set_attach_name("harbour.jpg".into());
+        shot("64-attach-phone", phone);
+        ui.set_attach_path("".into());
+        ui.set_attach_name("".into());
         ui.set_sheet(Sheet::Poll);
         ui.set_poll_question("Where should we meet?".into());
         ui.set_poll_a("Café on Main St".into());

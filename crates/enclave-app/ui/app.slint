@@ -1854,6 +1854,8 @@ export component AppWindow inherits Window {
     // A message whose "Delete for everyone" waits for a second tap.
     in-out property <string> confirm-delete-seq;
     in-out property <string> attach-path;
+    // The chosen file's name (set with attach-path when picked).
+    in-out property <string> attach-name;
     in-out property <string> poll-question;
     in-out property <string> poll-a;
     in-out property <string> poll-b;
@@ -3412,7 +3414,9 @@ export component AppWindow inherits Window {
                                 label: @tr("Send a file");
                                 clicked => { root.attach-error = ""; root.open-sheet(Sheet.attach); }
                             }
-                            if (root.current.kind == 1 || root.current.kind == 0) && root.editing-seq == "": IconButton {
+                            // On a phone, questions and stickers are in the attach
+                            // sheet: the message field had ~90px left.
+                            if root.wide && (root.current.kind == 1 || root.current.kind == 0) && root.editing-seq == "": IconButton {
                                 icon: Icons.poll;
                                 label: @tr("Ask a question");
                                 clicked => { root.open-sheet(Sheet.poll); }
@@ -3422,7 +3426,7 @@ export component AppWindow inherits Window {
                                 accessible-label: @tr("Mention someone");
                                 clicked => { root.mention-open = !root.mention-open; }
                             }
-                            if root.current.kind != 2 && root.editing-seq == "": IconButton {
+                            if root.wide && root.current.kind != 2 && root.editing-seq == "": IconButton {
                                 icon: Icons.sticker;
                                 label: @tr("Stickers");
                                 clicked => { root.load-stickers(); root.open-sheet(Sheet.stickers); }
@@ -3889,10 +3893,20 @@ export component AppWindow inherits Window {
             title: @tr("Send a file");
             close => { root.sheet = Sheet.none; }
             Secondary { text: @tr("Files are sealed before they leave this device and padded so their size doesn't give them away. ") + (root.current.kind == 1 ? @tr("Each member downloads them") : @tr("{} downloads them", root.current.name)) + @tr(" only when they choose to. A WAV recording is sent as a voice note."); }
-            HorizontalLayout {
+            // A phone has no paths to type: one button, and the file's name.
+            if root.wide: HorizontalLayout {
                 spacing: Tokens.space-s;
                 Field { placeholder: @tr("Path to the file"); mono: true; text <=> root.attach-path; horizontal-stretch: 1; }
                 QuietButton { text: @tr("Choose…"); outlined: true; accessible-label: @tr("Choose a file to send"); clicked => { root.browse(2); } }
+            }
+            if !root.wide: QuietButton {
+                text: root.attach-path == "" ? @tr("Choose a photo or file…") : @tr("Choose another…");
+                outlined: true;
+                clicked => { root.browse(2); }
+            }
+            if !root.wide && root.attach-path != "": Caption {
+                text: @tr("Chosen: {}", root.attach-name != "" ? root.attach-name : root.attach-path);
+                wrap: word-wrap;
             }
             Field { placeholder: @tr("Add a caption (optional)"); text <=> root.attach-caption; }
             SwitchRow {
@@ -3915,8 +3929,24 @@ export component AppWindow inherits Window {
                     enabled: root.attach-path != "" && !root.busy;
                     clicked => { root.send-file(root.current-id, root.attach-path, root.attach-caption, root.attach-view-once); }
                 }
+            }
+            // Something else instead of a file (on a phone, questions and
+            // stickers too: the composer has no room for their buttons).
+            HorizontalLayout {
+                alignment: start;
+                if !root.wide && (root.current.kind == 1 || root.current.kind == 0): QuietButton {
+                    text: @tr("Ask a question");
+                    clicked => { root.open-sheet(Sheet.poll); }
+                }
+                if !root.wide: QuietButton {
+                    text: @tr("Stickers");
+                    clicked => { root.load-stickers(); root.open-sheet(Sheet.stickers); }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
                 if root.current.kind == 0: QuietButton {
-                    text: @tr("Share a contact instead");
+                    text: @tr("Share a contact");
                     clicked => { root.sheet = Sheet.share-contact; }
                 }
                 if root.current.kind == 0: QuietButton {

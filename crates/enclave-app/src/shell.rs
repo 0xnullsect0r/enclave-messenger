@@ -582,7 +582,16 @@ fn put_paths(ui: &AppWindow, what: i32, paths: &[String]) {
             ui.set_attach_caption("".into());
             ui.set_sheet(crate::Sheet::None);
         }
-        _ => ui.set_attach_path(joined),
+        _ => {
+            // The name alone for the phone's sheet (the path is the
+            // platform's copy, somewhere in its cache).
+            let name = std::path::Path::new(&paths[0])
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            ui.set_attach_name(name.into());
+            ui.set_attach_path(joined);
+        }
     }
 }
 
