@@ -50,11 +50,11 @@ pub const STREAMS_PER_CIRCUIT: u32 = 16;
 /// `DegradedReachable`) before the program exits for its restart. Arti
 /// sometimes sat in `Bootstrapping` for an hour (Ari's stack, 2026-12-13)
 /// while a restart came up in seconds; the healthcheck only says the
-/// address was written once. 4 minutes: a passing Bootstrapping (new
-/// introduction points) cleared within a minute or two on the stack, a
-/// stuck one never did; 10 minutes meant ten minutes nobody could reach
-/// the server.
-pub const STUCK: std::time::Duration = std::time::Duration::from_secs(240);
+/// address was written once. 3 minutes: of the passing Bootstrappings
+/// on the stack (2026-12-13/14, both onions) all but one cleared within
+/// 17 s and that one in 147 s; a stuck one never did; 10 minutes meant
+/// ten minutes nobody could reach the server.
+pub const STUCK: std::time::Duration = std::time::Duration::from_secs(180);
 /// Before the service has been reachable once: a first publish from a
 /// cold start (new state, a CI runner) can take minutes, and [`STUCK`]
 /// killed it half way (the Live networks onion step, 2026-12-13).
@@ -117,6 +117,30 @@ async fn tor(
         .map_err(|e| format!("Tor: {e}"))
 }
 
+/// Drop the introduction points arti saved for the service (which relays,
+/// their keys, their replay logs, what was published), keeping its
+/// identity key: the next start picks new ones. A push onion stuck in
+/// Bootstrapping came back after each restart on the same dead
+/// introduction points (its published set empty), reachable for under a
+/// minute, until these went (Ari's stack, 2026-12-14). Returns how many
+/// files went.
+fn forget_intro_points(state: &std::path::Path) -> usize {
+    let hss = state.join("state/hss/enclave");
+    let mut files = vec![hss.join("ipts.json"), hss.join("iptpub.json")];
+    for dir in [
+        hss.join("iptreplay"),
+        state.join("state/keystore/hss/enclave/ipts"),
+    ] {
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            files.extend(entries.flatten().map(|e| e.path()));
+        }
+    }
+    files
+        .iter()
+        .filter(|f| std::fs::remove_file(f).is_ok())
+        .count()
+}
+
 async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Result<(), String> {
     let state =
         PathBuf::from(flag(args, "--state").unwrap_or_else(|| "/var/lib/enclave/onion".into()));
@@ -167,6 +191,7 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
             {
                 let down_since = Arc::clone(&down_since);
                 let was_up = Arc::clone(&was_up);
+                let state = state.clone();
                 tokio::spawn(async move {
                     loop {
                         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
@@ -177,8 +202,10 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
                             FIRST_UP
                         };
                         if since.is_some_and(|t| t.elapsed() > limit) {
+                            let gone = forget_intro_points(&state);
                             eprintln!(
-                                "enclave-onion: unreachable for over {} minutes; exiting for a restart",
+                                "enclave-onion: unreachable for over {} minutes; exiting for a restart \
+                                 ({gone} saved introduction point files dropped)",
                                 limit.as_secs() / 60
                             );
                             std::process::exit(75);
@@ -288,5 +315,38 @@ struct Nowhere;
 impl enclave_tord::Dialer for Nowhere {
     async fn dial(&self, _: &str, _: u16) -> std::io::Result<Box<dyn enclave_tord::socks::Stream>> {
         Err(std::io::Error::other("no push relay"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    /// The saved introduction points go; the identity and descriptor keys,
+    /// the guards and the directory cache stay.
+    #[test]
+    fn forgetting_intro_points_keeps_the_identity() {
+        let dir = std::env::temp_dir().join(format!("enclave-onion-ipts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let st = dir.join("state");
+        let keep = [
+            st.join("keystore/hss/enclave/ks_hs_id.ed25519_expanded_private"),
+            st.join("state/guards.json"),
+            dir.join("cache/dir.sqlite3"),
+        ];
+        let drop = [
+            st.join("hss/enclave/ipts.json"),
+            st.join("hss/enclave/iptpub.json"),
+            st.join("hss/enclave/iptreplay/868a.bin"),
+            st.join("keystore/hss/enclave/ipts/k_sid+868a.ed25519_private"),
+        ];
+        for f in keep.iter().chain(&drop) {
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, b"x").unwrap();
+        }
+        assert_eq!(super::forget_intro_points(&dir), drop.len());
+        assert!(keep.iter().all(|f| f.exists()));
+        assert!(drop.iter().all(|f| !f.exists()));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
