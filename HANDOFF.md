@@ -386,25 +386,28 @@ Driving two Android emulators to find why the app "never connects" and why taps 
   "Testers" has Andrew invited.
 
 ## Open work (in rough priority)
-1. v0.2.5 is released (34 assets, 2026-12-10 17:50 UTC) and deployed to Ari's stack (backup:
-   `/root/enclave-backups/pre-0.2.5-20261210T175437Z`, rollback digests in
-   `ROLLBACK-pre-0.2.5.txt`; updater running again). Left: update Ari's Pixel from the signed
-   APK (it wasn't on the laptop's USB), and **push-onion**: since the restart its onion service
-   never publishes ("Onion Service not found" from outside; healthcheck "isn't reachable yet"),
-   while the main onion does. The v0.2.4 image fails the same way (A/B on 2026-12-10), so it
-   isn't 0.2.5. **Fixed in the evening** (stale arti state, see above).
-2. PR #40 `port/0.1.6-0.1.8`: what v0.1.6–0.1.8 shipped but main never got. Still to port:
-   7cac82b and 93a94e0 (progress bars, per-command labels, queued taps; overlaps `Line::door`).
-   Decide with Ari whether the key-file passphrase becomes an "Enclave PIN" (0.1.7 did that).
-3. Tor failing *with* bridges set shows "Tor didn't start" (5), not "blocked" (2): the home
-   screen's "Use a bridge" notice doesn't show then (Settings does).
-4. App Store review: the page is live (late-night section); paste `docs/app-review-notes.md`
-   into App Store Connect and Play Console (Ari's accounts).
-5. Dependencies: Dependabot #39 (cargo, 62 updates) breaks the build (zbus 5 `blocking` gone,
-   wasmi_ir's new build script vs deny.toml, nym/Cargo.lock): take it in parts. #35 (actions)
-   is small.
-6. Older: Weblate translations for new strings; Tor-less mode; e2e-join CI. (Done since: the
-   aarch64 job's dnf retries, a 300 s bootstrap budget, the merged fix/* branches deleted.)
+1. **Release 0.2.7**: tag `v0.2.7` at main once its CI is green (bb084d1 fixed the Phone code
+   job: `setAudioRoute` deprecation under `javac -Werror`). Then merge `next` into main (see
+   below), point relays B/C and the stack's onion/push-onion/review back at the release image.
+2. **Branch `next`** (pushed, waiting for main's CI so it doesn't cancel the release run):
+   compose relay/witness read the live server list; security code grid at large text; Gallery
+   "All"; Settings jump buttons; check a backup on a phone; Escape closes a sheet and Add
+   someone focuses its link field on desktop; and the rest of PR #40: the server opens requests
+   sealed to tomorrow's key (midnight UTC failures), reopening never offers setup over an
+   account (has_profile/open_failed, "Erase this device and start over" on a profile that
+   won't open), per-processor APK check (`ci/android/apk-check.py`, passes on 0.2.6's APKs).
+   After merging, close PR #40 (its passphrase rename is superseded by the Enclave PIN; the
+   light theme stays out).
+3. App Store review: paste `docs/app-review-notes.md` into App Store Connect and Play Console
+   (Ari's accounts).
+4. Dependencies: Dependabot #44 (cargo, 33 updates) is mostly semver-major crypto
+   (curve25519-dalek 5, ed25519-dalek 3, sha2/hmac/blake2 0.11+, libcrux 0.0.13), zbus 6,
+   windows 0.101, redb 5: fails everywhere; take it in parts, crypto last and with the
+   formal/ctgrind jobs watching.
+5. Not testable here: Windows Hello when turning biometrics on; macOS/iOS Keychain access
+   control for the PIN secret; iOS speaker toggle on a device; push (FCM) delivery speed on a
+   real phone (background delivery without push is ~2 min by design).
+6. Older: Weblate translations for new strings; Tor-less mode.
 
 ## Environment notes (Ari's machines)
 - **Toolchain:** Arch's `/usr/bin/cargo` shadows rustup, even `rustup run`. Use the pinned one:
