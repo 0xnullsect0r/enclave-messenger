@@ -185,12 +185,8 @@ fn read_list(cfg: &FileConfig, held: u64) -> Result<Option<ServerList>, String> 
         .and_then(|b| {
             FoundationPublic::decode(&b).map_err(|e| format!("{}: {e}", fpath.display()))
         })?;
-    let bytes = std::fs::read(lpath).map_err(|e| format!("{}: {e}", lpath.display()))?;
-    match ServerList::verify(&bytes, &key, now(), held) {
-        Ok(l) => Ok(Some(l)),
-        Err(enclave_federation::FedError::Stale) => Ok(None),
-        Err(e) => Err(format!("{}: {e}", lpath.display())),
-    }
+    // The server's live copy, or the setup copy until a first push makes one.
+    ServerList::verify_newest(&ServerList::files(lpath, fpath), &key, now(), held)
 }
 
 async fn run(args: &[String]) -> Result<(), String> {

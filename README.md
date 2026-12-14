@@ -333,9 +333,13 @@ services:
       ENCLAVE_WITNESS__OPERATOR: ${OPERATOR}
       ENCLAVE_WITNESS__FAMILY: ${FAMILY}
       ENCLAVE_WITNESS__URL: https://${DOMAIN}
+      # The list the server keeps current (registrar pushes), not the copy
+      # from setup: that one goes stale and then expires.
+      ENCLAVE_WITNESS__SERVER_LIST: /var/lib/enclave/server/server-list.bin
     volumes:
       - ./config/witness.toml:/etc/enclave/witness.toml:ro
       - ./foundation:/etc/enclave/foundation:ro
+      - server-data:/var/lib/enclave/server:ro
       - witness-keys:/var/lib/enclave/witness-keys
       - witness-data:/var/lib/enclave/witness
     networks: [backend]
@@ -410,11 +414,14 @@ services:
       ENCLAVE_RELAY__OPERATOR: ${OPERATOR}
       ENCLAVE_RELAY__FAMILY: ${FAMILY}
       ENCLAVE_RELAY__PUBLIC_ADDR: ${RELAY_PUBLIC_ADDR}
+      # The list the server keeps current (its peers), as the witness.
+      ENCLAVE_RELAY__SERVER_LIST: /var/lib/enclave/server/server-list.bin
     ports:
       - "${RELAY_PORT:-51820}:51820/udp"
     volumes:
       - ./config/relay.toml:/etc/enclave/relay.toml:ro
       - ./foundation:/etc/enclave/foundation:ro
+      - server-data:/var/lib/enclave/server:ro
       - relay-keys:/var/lib/enclave/relay-keys
       - relay-data:/var/lib/enclave/relay
     networks: [edge]

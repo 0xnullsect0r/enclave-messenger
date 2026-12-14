@@ -572,6 +572,68 @@ impl ServerList {
         Ok(list)
     }
 
+    /// The newest list among `files` that verifies under `key` and is
+    /// newer than `held_seq`: a service reads the server's live copy (kept
+    /// current by registrar pushes) and the setup copy beside the
+    /// foundation key, since the live one exists only after a first push
+    /// and an operator may replace the setup copy. `Ok(None)`: none newer
+    /// than `held_seq`. A missing file is skipped; an error only if no file
+    /// gave a list.
+    pub fn verify_newest(
+        files: &[std::path::PathBuf],
+        key: &FoundationPublic,
+        now: u64,
+        held_seq: u64,
+    ) -> std::result::Result<Option<Self>, String> {
+        let mut best: Option<Self> = None;
+        let (mut stale, mut errors) = (false, Vec::new());
+        for f in files {
+            let b = match std::fs::read(f) {
+                Ok(b) => b,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => {
+                    errors.push(format!("{}: {e}", f.display()));
+                    continue;
+                }
+            };
+            match Self::verify(&b, key, now, held_seq) {
+                Ok(l) if best.as_ref().is_none_or(|b| l.seq > b.seq) => best = Some(l),
+                Ok(_) => {}
+                Err(FedError::Stale) => stale = true,
+                Err(e) => errors.push(format!("{}: {e}", f.display())),
+            }
+        }
+        match best {
+            Some(l) => Ok(Some(l)),
+            None if stale => Ok(None),
+            None if errors.is_empty() => Err(format!(
+                "no server list at {}",
+                files
+                    .iter()
+                    .map(|f| f.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(" or ")
+            )),
+            None => Err(errors.join("; ")),
+        }
+    }
+
+    /// The files [`Self::verify_newest`] reads: `live`, and the setup copy
+    /// `server-list.bin` beside `foundation_key` (once if they are the same).
+    pub fn files(
+        live: &std::path::Path,
+        foundation_key: &std::path::Path,
+    ) -> Vec<std::path::PathBuf> {
+        let mut files = vec![live.to_path_buf()];
+        if let Some(dir) = foundation_key.parent() {
+            let setup = dir.join("server-list.bin");
+            if setup != live {
+                files.push(setup);
+            }
+        }
+        files
+    }
+
     /// Decode a signed list without checking its signatures: for a server
     /// that serves its operator's copy and holds no foundation key (clients
     /// check it with [`ServerList::verify`]).
@@ -680,5 +742,75 @@ mod v2_tests {
         assert_eq!(ServerList::decode_unsigned(&b).unwrap(), l);
         l.servers[0].onion = "x".repeat(MAX_ADDRESS + 1);
         assert_eq!(l.encode_unsigned(), Err(FedError::Malformed));
+    }
+}
+
+#[cfg(test)]
+mod newest_tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    fn list(seq: u64) -> ServerList {
+        ServerList {
+            seq,
+            issued: 1,
+            expires: 1_000,
+            witness_threshold: 0,
+            servers: Vec::new(),
+            witnesses: Vec::new(),
+            relays: Vec::new(),
+            push: Vec::new(),
+            credgates: Vec::new(),
+        }
+    }
+
+    /// The live copy missing (no push yet): the setup copy. Both there:
+    /// the higher sequence. None newer than held: Ok(None). Nothing at all:
+    /// an error naming both files.
+    #[test]
+    fn the_newest_of_the_live_and_setup_copies() {
+        let mut rng = HedgedRng::new().unwrap();
+        let key = FoundationKey::generate(&mut rng).unwrap();
+        let dir = std::env::temp_dir().join(format!("enclave-newest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("foundation")).unwrap();
+        std::fs::create_dir_all(dir.join("server")).unwrap();
+        let live = dir.join("server/server-list.bin");
+        let files = ServerList::files(&live, &dir.join("foundation/foundation.pub"));
+        assert_eq!(files.len(), 2);
+        let pubkey = key.public();
+
+        let e = ServerList::verify_newest(&files, &pubkey, 10, 0).unwrap_err();
+        assert!(e.contains("no server list"), "{e}");
+
+        std::fs::write(&files[1], list(1).sign(&key, &mut rng).unwrap()).unwrap();
+        assert_eq!(
+            ServerList::verify_newest(&files, &pubkey, 10, 0)
+                .unwrap()
+                .unwrap()
+                .seq,
+            1
+        );
+
+        std::fs::write(&live, list(87).sign(&key, &mut rng).unwrap()).unwrap();
+        assert_eq!(
+            ServerList::verify_newest(&files, &pubkey, 10, 0)
+                .unwrap()
+                .unwrap()
+                .seq,
+            87
+        );
+        assert!(
+            ServerList::verify_newest(&files, &pubkey, 10, 87)
+                .unwrap()
+                .is_none()
+        );
+
+        // The same file named twice is read once.
+        assert_eq!(
+            ServerList::files(&files[1], &dir.join("foundation/foundation.pub")).len(),
+            1
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

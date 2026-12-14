@@ -369,7 +369,14 @@ async fn peer_from_list(
     let mut tick = tokio::time::interval(Duration::from_secs(60));
     loop {
         tick.tick().await;
-        let Ok(modified) = std::fs::metadata(&list).and_then(|m| m.modified()) else {
+        // The server's live copy, or the setup copy until a first push
+        // makes one: whichever changed last says when to read again.
+        let files = enclave_federation::ServerList::files(&list, &key);
+        let Some(modified) = files
+            .iter()
+            .filter_map(|f| std::fs::metadata(f).and_then(|m| m.modified()).ok())
+            .max()
+        else {
             continue;
         };
         if seen.is_some_and(|(m, at)| m == modified && now() < at + 6 * 3600) {
@@ -381,8 +388,8 @@ async fn peer_from_list(
                 enclave_federation::FoundationPublic::decode(&k).map_err(|e| e.to_string())
             })
             .and_then(|k| {
-                let b = std::fs::read(&list).map_err(|e| format!("{}: {e}", list.display()))?;
-                enclave_federation::ServerList::verify(&b, &k, now(), 0).map_err(|e| e.to_string())
+                enclave_federation::ServerList::verify_newest(&files, &k, now(), 0)?
+                    .ok_or_else(|| "no list".to_string())
             });
         let listed = match checked {
             Ok(l) => l.relays,
