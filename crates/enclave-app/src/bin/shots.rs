@@ -411,6 +411,10 @@ fn render(
         (size.1 as f32 * scale).round() as u32,
     );
     window.set_size(PhysicalSize::new(size.0, size.1));
+    // No focus rings: a desktop build focuses the composer and some fields
+    // as they open, which the phone-sized shots (the store's among them)
+    // shouldn't show.
+    ui.invoke_drop_focus();
     ui.window().request_redraw();
     // Let layouts settle (Flickable viewport bindings run after the first pass).
     for _ in 0..3 {

@@ -1538,6 +1538,14 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
         }
         let _ = t.send(Cmd::Select(id.to_string()));
     });
+    let w = ui.as_weak();
+    ui.on_step_chat(move |by| {
+        let Some(ui) = w.upgrade() else { return };
+        let ids: Vec<String> = ui.get_contacts().iter().map(|c| c.id.to_string()).collect();
+        if let Some(id) = step(&ids, ui.get_current_id().as_str(), by) {
+            ui.invoke_select(id.into());
+        }
+    });
     let t = tx.clone();
     ui.on_send(move |id, text| {
         enclave_platform::window::haptic(enclave_platform::window::Haptic::Tick);
@@ -2463,5 +2471,35 @@ impl CallCamera {
 impl Drop for CallCamera {
     fn drop(&mut self) {
         enclave_platform::phone::stop_camera();
+    }
+}
+
+/// The conversation `by` rows below (above, if negative) `current` in the
+/// list, stopping at either end; from none open, the first (or the last).
+fn step(ids: &[String], current: &str, by: i32) -> Option<String> {
+    let last = ids.len().checked_sub(1)?;
+    let at = match ids.iter().position(|id| id == current) {
+        Some(i) if by > 0 => (i + 1).min(last),
+        Some(i) => i.saturating_sub(1),
+        None if by > 0 => 0,
+        None => last,
+    };
+    (ids[at] != current).then(|| ids[at].clone())
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::step;
+
+    #[test]
+    fn steps_through_the_list_and_stops_at_the_ends() {
+        let ids: Vec<String> = ["a", "b", "c"].iter().map(|s| (*s).to_string()).collect();
+        assert_eq!(step(&ids, "a", 1).as_deref(), Some("b"));
+        assert_eq!(step(&ids, "b", -1).as_deref(), Some("a"));
+        assert_eq!(step(&ids, "c", 1), None);
+        assert_eq!(step(&ids, "a", -1), None);
+        assert_eq!(step(&ids, "", 1).as_deref(), Some("a"));
+        assert_eq!(step(&ids, "", -1).as_deref(), Some("c"));
+        assert_eq!(step(&[], "", 1), None);
     }
 }

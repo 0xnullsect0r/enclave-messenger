@@ -1309,6 +1309,11 @@ export component AppWindow inherits Window {
     background: Tokens.background;
     default-font-family: "Atkinson Hyperlegible Next";
     default-font-size: Tokens.type-body;
+    // Takes the focus from whatever has it (enclave-shots: a computer
+    // focuses the composer as a conversation opens; a phone-sized shot
+    // shouldn't show that).
+    unfocused := FocusScope { width: 0; height: 0; focus-on-click: false; }
+    public function drop-focus() { unfocused.focus(); }
 
     in-out property <Screen> screen: Screen.welcome;
     in-out property <Sheet> sheet: Sheet.none;
@@ -1602,6 +1607,11 @@ export component AppWindow inherits Window {
     callback get-started();
     callback create-account(string);
     callback select(string);
+    // The conversation `by` places below (1) or above (-1) the open one in
+    // the list (keyboard shortcuts).
+    callback step-chat(int);
+    // Counts Ctrl+F presses: the search field focuses itself on each.
+    property <int> search-focus;
     callback send(string, string);
     // Answering a message: its position, author and first line, shown
     // above the composer until sent or cancelled.
@@ -2474,7 +2484,39 @@ export component AppWindow inherits Window {
         }
 
         // ------------------------------------------------------------------- main
-        if root.screen == Screen.main: HorizontalLayout {
+        // Desktop shortcuts (keys the composer or a field doesn't take come
+        // up here): Ctrl+F or Ctrl+K searches and Escape ends the search,
+        // Alt+Up/Down or Ctrl+(Shift+)Tab go to the conversation above or
+        // below, Ctrl+N adds someone.
+        if root.screen == Screen.main: FocusScope {
+            focus-on-click: false;
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if root.sheet != Sheet.none { return EventResult.reject; }
+                if e.text == Key.Escape && root.search-query != "" {
+                    root.search-query = "";
+                    root.search("");
+                    return EventResult.accept;
+                }
+                if (e.modifiers.control && (e.text == "f" || e.text == "k")) && (root.wide || !root.has-current) {
+                    root.search-focus += 1;
+                    return EventResult.accept;
+                }
+                if (e.modifiers.alt && e.text == Key.DownArrow) || (e.modifiers.control && !e.modifiers.shift && e.text == Key.Tab) {
+                    root.step-chat(1);
+                    return EventResult.accept;
+                }
+                if (e.modifiers.alt && e.text == Key.UpArrow) || (e.modifiers.control && e.modifiers.shift && (e.text == Key.Tab || e.text == Key.Backtab)) {
+                    root.step-chat(-1);
+                    return EventResult.accept;
+                }
+                if e.modifiers.control && e.text == "n" {
+                    root.open-sheet(Sheet.add);
+                    return EventResult.accept;
+                }
+                EventResult.reject
+            }
+        HorizontalLayout {
             // Conversation list.
             if root.wide || !root.has-current: Rectangle {
                 width: root.wide ? 320px : root.area-width;
@@ -2748,6 +2790,9 @@ export component AppWindow inherits Window {
                     }
                     Field {
                         placeholder: @tr("Search messages");
+                        // Ctrl+F (the shortcuts over the main screen).
+                        property <int> asked: root.search-focus;
+                        changed asked => { self.focus(); }
                         text <=> root.search-query;
                         edited => { root.search(root.search-query); }
                     }
@@ -3539,6 +3584,12 @@ export component AppWindow inherits Window {
                                 horizontal-stretch: 1;
                                 // Reply or Edit picked: write at once (on a phone the
                                 // keyboard comes up), not after another tap here.
+                                // On a computer, a conversation opened (clicked, or
+                                // Alt+Up/Down) is ready to write in. Not on a phone:
+                                // the keyboard would cover the conversation.
+                                init => { if !root.phone { self.focus(); } }
+                                property <string> open-id: root.current-id;
+                                changed open-id => { if !root.phone && root.current-id != "" { self.focus(); } }
                                 property <string> answering: root.reply-seq + "/" + root.editing-seq;
                                 changed answering => {
                                     if root.reply-seq != "" || root.editing-seq != "" {
@@ -3615,6 +3666,7 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
         }
 
         // ----------------------------------------------------------------- sheets
@@ -3737,12 +3789,12 @@ export component AppWindow inherits Window {
 
         if root.sheet == Sheet.add: SheetFrame {
             title: @tr("Add someone");
-            field-focused: root.wide;
+            field-focused: !root.phone;
             close => { root.sheet = Sheet.none; }
             Secondary { text: root.usernames ? @tr("Paste the invite link they sent you, or type their username.") : @tr("Paste the invite link they sent you."); }
             HorizontalLayout {
                 spacing: Tokens.space-s;
-                Field { placeholder: root.usernames ? @tr("enclave:add#…  or  @name@server") : @tr("enclave:add#…"); mono: true; text <=> root.add-link; horizontal-stretch: 1; init => { if root.wide { self.focus(); } } }
+                Field { placeholder: root.usernames ? @tr("enclave:add#…  or  @name@server") : @tr("enclave:add#…"); mono: true; text <=> root.add-link; horizontal-stretch: 1; init => { if !root.phone { self.focus(); } } }
                 if root.can-scan: QuietButton { text: @tr("Scan"); outlined: true; accessible-label: @tr("Scan their invite code with the camera"); clicked => { root.scan(1); } }
             }
             Field { placeholder: @tr("Say hello (optional)"); text <=> root.add-text; }
