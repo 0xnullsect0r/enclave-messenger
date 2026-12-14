@@ -16,6 +16,23 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-14 (Claude Code, early UTC): stuck onions, the midnight key, next's CI
+- **push-onion kept falling over** (4 watchdog restarts in 24 h, the last two a minute apart):
+  arti restored the same dead introduction points from `--state` after every restart (its
+  `iptpub.json` listed none), was Running ~55 s, then Bootstrapping for good. Fixed live at
+  02:25 UTC by moving the saved introduction points aside (identity key kept, same address;
+  backup `/root/enclave-backups/push-onion-ipts-20261214T022538Z`); it picked new ones and
+  stayed up. In code (3df6b41, on `next`): the watchdog drops them before it exits, and STUCK
+  is 3 min (passing Bootstrappings on the stack cleared in 1–17 s, once 147 s).
+- **Midnight UTC**: the review bot logged "cryptographic failure" 00:00:19–00:00:52 and
+  restarted its Tor for nothing: the server didn't yet hold the day's request key. The fix
+  (server opens requests sealed to tomorrow's key, 478d419 from PR #40) is on `next`.
+- `next`'s CI: the witness never started on fresh stacks after the compose change (no live
+  list before a first push); both witness and relay now take the newest of the live list and
+  the setup copy (c0c532b). Federation e2e green again. README's compose copy regenerated.
+- main's 0.2.7 run: the Android dry run failed on Maven Central's 429 (rerun when the run
+  ends); `apps/android/build.sh` now retries Gradle on download failures only (b668737).
+
 ## 2026-12-13 (Claude Code, evening): 0.2.7 prepared, locked phones receive, arti 0.49 merged
 - **0.2.7** bumped (bfbc497, metainfo notes). Tag `v0.2.7` at the head of main once its CI is green
   (runs queue for hours; earlier failures were the i18n catalogs, fixed in 3fd73cd, and the onion
