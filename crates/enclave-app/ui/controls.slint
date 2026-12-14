@@ -383,6 +383,8 @@ export component Field inherits Rectangle {
     in property <bool> multiline: false;
     // Hide what is typed (passphrases).
     in property <bool> secret: false;
+    // Whether what is typed goes here.
+    out property <bool> focused: input.has-focus;
     callback accepted();
     callback edited();
     min-height: Tokens.space-touch-target-min;

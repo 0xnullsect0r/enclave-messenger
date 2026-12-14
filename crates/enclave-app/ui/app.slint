@@ -1612,6 +1612,11 @@ export component AppWindow inherits Window {
     callback step-chat(int);
     // Counts Ctrl+F presses: the search field focuses itself on each.
     property <int> search-focus;
+    // What is typed goes into the composer (Up there edits your last
+    // message).
+    property <bool> composer-focused;
+    // Up in an empty composer: edit the newest message that can be.
+    callback edit-last();
     callback send(string, string);
     // Answering a message: its position, author and first line, shown
     // above the composer until sent or cancelled.
@@ -2485,14 +2490,35 @@ export component AppWindow inherits Window {
 
         // ------------------------------------------------------------------- main
         // Desktop shortcuts (keys the composer or a field doesn't take come
-        // up here): Ctrl+F or Ctrl+K searches and Escape ends the search,
+        // up here): Up in an empty composer edits your last message, Escape
+        // stops editing or replying; Ctrl+F or Ctrl+K searches and Escape
+        // ends the search,
         // Alt+Up/Down or Ctrl+(Shift+)Tab go to the conversation above or
         // below, Ctrl+N adds someone.
         if root.screen == Screen.main: FocusScope {
             focus-on-click: false;
             init => { self.focus(); }
+            // Before the composer sees it (a text field takes Up itself).
+            capture-key-pressed(e) => {
+                if root.sheet == Sheet.none && root.composer-focused && root.has-current && !root.voice-recording && e.text == Key.UpArrow
+                        && !e.modifiers.alt && !e.modifiers.control && !e.modifiers.shift
+                        && root.draft == "" && root.editing-seq == "" {
+                    root.edit-last();
+                    return EventResult.accept;
+                }
+                EventResult.reject
+            }
             key-pressed(e) => {
                 if root.sheet != Sheet.none { return EventResult.reject; }
+                if root.composer-focused && e.text == Key.Escape && root.editing-seq != "" {
+                    root.editing-seq = "";
+                    root.draft = "";
+                    return EventResult.accept;
+                }
+                if root.composer-focused && e.text == Key.Escape && root.reply-seq != "" {
+                    root.reply-seq = "";
+                    return EventResult.accept;
+                }
                 if e.text == Key.Escape && root.search-query != "" {
                     root.search-query = "";
                     root.search("");
@@ -3241,6 +3267,9 @@ export component AppWindow inherits Window {
                     }
                     // Actions on the selected message.
                     if root.current.state == 2 && root.selected-seq != "": Rectangle {
+                        // As tall as its rows: the conversation keeps the rest
+                        // (it took half the pane, mostly empty, for a note).
+                        vertical-stretch: 0;
                         background: Tokens.surface;
                         Rectangle { y: 0; height: 1px; background: Tokens.hairline; }
                         VerticalLayout {
@@ -3587,7 +3616,12 @@ export component AppWindow inherits Window {
                                 // On a computer, a conversation opened (clicked, or
                                 // Alt+Up/Down) is ready to write in. Not on a phone:
                                 // the keyboard would cover the conversation.
-                                init => { if !root.phone { self.focus(); } }
+                                // (`changed focused` doesn't see the focus taken here.)
+                                init => {
+                                    if !root.phone { self.focus(); }
+                                    root.composer-focused = self.focused;
+                                }
+                                changed focused => { root.composer-focused = self.focused; }
                                 property <string> open-id: root.current-id;
                                 changed open-id => { if !root.phone && root.current-id != "" { self.focus(); } }
                                 property <string> answering: root.reply-seq + "/" + root.editing-seq;

@@ -1539,6 +1539,15 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
         let _ = t.send(Cmd::Select(id.to_string()));
     });
     let w = ui.as_weak();
+    ui.on_edit_last(move || {
+        let Some(ui) = w.upgrade() else { return };
+        // The messages run oldest first.
+        if let Some(m) = ui.get_messages().iter().filter(|m| m.can_edit).last() {
+            ui.set_editing_seq(m.seq.clone());
+            ui.set_draft(m.text.clone());
+        }
+    });
+    let w = ui.as_weak();
     ui.on_step_chat(move |by| {
         let Some(ui) = w.upgrade() else { return };
         let ids: Vec<String> = ui.get_contacts().iter().map(|c| c.id.to_string()).collect();
