@@ -58,7 +58,23 @@ fi
 
 # The APKs are the build with no Google code (fdroid); the app bundle for
 # Google Play adds Google's push as a choice (play).
-(cd "$APP" && "$GRADLE_DIR/bin/gradle" --no-daemon --console=plain assembleFdroidRelease bundlePlayRelease)
+# Maven Central sometimes answers a busy CI runner with 429 Too Many
+# Requests (the 0.2.7 dry run failed that way): a build that failed only
+# fetching its dependencies is tried again, later; any other failure stops
+# here. What was fetched stays in Gradle's cache between tries.
+glog=$(mktemp)
+for try in 1 2 3; do
+  if (cd "$APP" && "$GRADLE_DIR/bin/gradle" --no-daemon --console=plain assembleFdroidRelease bundlePlayRelease) 2>&1 | tee "$glog"; then
+    break
+  fi
+  if [ "$try" = 3 ] || ! grep -qE "Could not (resolve|GET|download)|status code (429|5[0-9][0-9])|Read timed out|Connection reset" "$glog"; then
+    rm -f "$glog"
+    exit 1
+  fi
+  echo "Gradle couldn't fetch its dependencies (try $try); again in $((try * 90)) s" >&2
+  sleep $((try * 90))
+done
+rm -f "$glog"
 apks=$APP/app/build/outputs/apk/fdroid/release
 cp "$apks/app-fdroid-universal-release.apk" "$OUT/Enclave-$V-android.apk"
 cp "$apks/app-fdroid-arm64-v8a-release.apk" "$OUT/Enclave-$V-android-arm64-v8a.apk"
