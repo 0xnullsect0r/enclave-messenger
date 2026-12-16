@@ -13,7 +13,10 @@
 //!   scalable and symbolic icons).
 //! - `android/`: launcher icons for each screen density (`mipmap-*`), the
 //!   shaped icon for older Androids and, from Android 8, an adaptive icon
-//!   whose layer is the full-bleed one (the launcher cuts its shape).
+//!   built from the vector layers in `design/icon/android/` (the brand's
+//!   foreground and monochrome marks inside the 66 dp safe zone, on the
+//!   `ic_launcher_background` colour; the launcher cuts its shape and
+//!   Android 13 tints the monochrome one for themed icons).
 //! - `ios/AppIcon.appiconset`: the one 1024 px icon iOS scales from (full
 //!   bleed; iOS rounds the corners).
 
@@ -34,13 +37,21 @@ const ICNS_TYPES: [(&[u8; 4], u32); 8] = [
     (b"ic10", 1024),
 ];
 
-/// Android's adaptive icon: the full-bleed picture as the background layer.
+/// Android's adaptive icon: the brand's vector layers on its background colour.
 const ADAPTIVE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/ic_launcher_layer" />
-    <foreground android:drawable="@android:color/transparent" />
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>
 "#;
+
+/// The adaptive icon's layers, copied as they are from `design/icon/`.
+const ANDROID_LAYERS: [&str; 3] = [
+    "android/drawable/ic_launcher_foreground.xml",
+    "android/drawable/ic_launcher_monochrome.xml",
+    "android/values/ic_launcher.xml",
+];
 
 /// The iOS app icon set: one universal 1024 px image.
 const IOS_CONTENTS: &str = r#"{
@@ -152,18 +163,8 @@ fn outputs(design: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
             render(&main, px)?,
         ));
     }
-    // Adaptive icons are 108 dp, of which the launcher shows the middle 72.
-    for (density, px) in [
-        ("mdpi", 108),
-        ("hdpi", 162),
-        ("xhdpi", 216),
-        ("xxhdpi", 324),
-        ("xxxhdpi", 432),
-    ] {
-        out.push((
-            format!("android/mipmap-{density}/ic_launcher_layer.png"),
-            render(&maskable, px)?,
-        ));
+    for layer in ANDROID_LAYERS {
+        out.push((layer.into(), read(layer)?));
     }
     out.push((
         "android/mipmap-anydpi-v26/ic_launcher.xml".into(),
