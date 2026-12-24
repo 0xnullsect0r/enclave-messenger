@@ -16,6 +16,20 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-24 (Claude Code, early UTC): onion image from next on the stack, 0.2.7 gate
+- **Onions were down ~7% of the time**: 209 (onion) and 161 (push-onion) watchdog restarts in
+  the 7 days to 12-24, mostly back-to-back loops (stuck 4 min, up 1 min, stuck again) on dead
+  introduction points restored from state: the case 3df6b41 fixes. Not a shared network fault
+  (the two stall at different times); the container CPU is idle (the LXC load average is the
+  host's). Deployed `enclave-server:onion-8b35114` (built from `next`, ops/docker/Dockerfile
+  `--target server`) to onion and push-onion at 03:36 UTC; same addresses. Rollback: the
+  override backup `compose.override.yml-pre-onion-8b35114-20261224T033605Z` (image
+  `arti49-d6566ed` still loaded). Drop both `image:` lines once a release has 3df6b41.
+- **Reaching the stack from AriPC**: AriPC is now on 192.168.0.x with no route to 10.83.6.x;
+  `ssh -J aric@100.104.112.17 root@10.83.6.32` works (temporary key added and removed as before).
+- main's 0.2.7 run (49180831084) failed only on infrastructure (Windows runner lost, Maven 429);
+  failed jobs rerun 12-24. Tag `v0.2.7` at bb084d1 when green, then fast-forward main to `next`.
+
 ## 2026-12-14 (Claude Code, early UTC): stuck onions, the midnight key, next's CI
 - **push-onion kept falling over** (4 watchdog restarts in 24 h, the last two a minute apart):
   arti restored the same dead introduction points from `--state` after every restart (its
