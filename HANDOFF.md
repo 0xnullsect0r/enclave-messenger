@@ -16,20 +16,25 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
-## 2026-12-24 (Claude Code, day): 0.2.7's release run and the iOS job
-- Tag `v0.2.7` pushed at bb084d1 05:19 UTC; main fast-forwarded to `next` (12de5a6). Release
-  run 51516524397: Linux, Windows, Android, Flatpak, images, SBOMs, operator kit, every install
-  test and **Google Play** passed. **iOS failed three times**: runner lost (attempt 1, in the
-  simulator step after ~2 h), the job's 180 min (attempt 2, device step), and attempt 3's
-  device build sat on `enclave-nym-sdk` for over an hour (the store check, one build, compiles
-  it in 25 s and the whole app in 27 min). The publish step and the AUR need iOS, so no GitHub
-  release yet.
-- Fixes (main/`next` and branch `release/0.2.7` = bb084d1 + these two, no app code):
-  3795e87/9c8e0c2 the TestFlight upload gets 30 min (`ASC_UPLOAD_SECS`) and is otherwise a
-  warning; a step in release.yml deletes the simulator's build before the device build (df
-  before/after) and the iOS job gets 240 min (f17a361). Plan: once CI passes on
-  `release/0.2.7`, move `v0.2.7` there (no GitHub release was published; Play's step skips a
-  version code it already has) for a fresh release run.
+## 2026-12-24 (Claude Code, day): 0.2.7 released
+- **v0.2.7 is out** (2026-12-24 17:41 UTC): GitHub release with 34 assets (desktop for Linux,
+  macOS, Windows; APKs and .aab; .ipa; Flatpak; SBOMs; checksums, signatures, provenance),
+  Google Play, TestFlight (upload succeeded), signed service images on GHCR, the AUR. Release
+  run 51622915098. The tag is at 3d4b220 (branch `release/0.2.7`) = bb084d1 plus release-script
+  fixes only, no app code: it was moved off bb084d1, unpublished, after the iOS job failed
+  three times there (run 51516524397, whose Play upload was the same build).
+- **Why iOS failed**: the release job boots a simulator for its check and left it running; the
+  device build after it then crawled and stalled (a Rust crate the store check compiles in 25 s,
+  lyrebird's Go build) until the runner was lost or the job's limit hit. Disk was not it (32 GB
+  free). Now: `xcrun simctl shutdown all` before the device build, the simulator's build output
+  deleted, the job's limit 240 min, and the TestFlight upload bounded to 30 min
+  (`ASC_UPLOAD_SECS`, a warning past that). Device build 34 min with the fix.
+- **After the release**: the stack's updater takes 0.2.7's images, but keep the `onion` and
+  `push-onion` override on `enclave-server:onion-8b35114` (0.2.7 lacks the watchdog fix
+  3df6b41; drop them with 0.2.8). Relays B/C can go back to the release image (IMG in
+  `/opt/enclave-relay/setup.sh` on traccar and pelican). Close PR #40 (all of it is on main).
+  main has had no complete CI run since 12de5a6 (runs were cancelled to free runners for the
+  release): let the next one finish.
 
 ## 2026-12-24 (Claude Code, early UTC): onion image from next on the stack, 0.2.7 gate
 - **Onions were down ~7% of the time**: 209 (onion) and 161 (push-onion) watchdog restarts in
