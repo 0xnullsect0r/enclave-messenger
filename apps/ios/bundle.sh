@@ -181,10 +181,17 @@ if [ "$signed" = yes ] && [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" 
   cp "$ASC_KEY_PATH" "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
   # The .ipa is a release file either way; a refused upload (no App Store
   # Connect record yet, a build number already used) shouldn't stop the
-  # release.
-  if xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"; then
+  # release. Nor should one that never ends: 0.2.7's sat in altool for
+  # over two hours until the job's limit stopped the release (macOS has
+  # no `timeout`, so a watchdog ends it after ASC_UPLOAD_SECS).
+  xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" &
+  upload=$!
+  (sleep "${ASC_UPLOAD_SECS:-1800}"; kill "$upload" 2>/dev/null) &
+  watchdog=$!
+  if wait "$upload"; then
     echo "bundle: uploaded to TestFlight"
   else
-    echo "::warning::the TestFlight upload failed; the .ipa is still in the release"
+    echo "::warning::the TestFlight upload failed or took over ${ASC_UPLOAD_SECS:-1800} s; the .ipa is still in the release"
   fi
+  kill "$watchdog" 2>/dev/null || true
 fi
