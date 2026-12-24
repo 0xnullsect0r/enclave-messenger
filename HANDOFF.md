@@ -16,6 +16,21 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-24 (Claude Code, day): 0.2.7's release run and the iOS job
+- Tag `v0.2.7` pushed at bb084d1 05:19 UTC; main fast-forwarded to `next` (12de5a6). Release
+  run 51516524397: Linux, Windows, Android, Flatpak, images, SBOMs, operator kit, every install
+  test and **Google Play** passed. **iOS failed three times**: runner lost (attempt 1, in the
+  simulator step after ~2 h), the job's 180 min (attempt 2, device step), and attempt 3's
+  device build sat on `enclave-nym-sdk` for over an hour (the store check, one build, compiles
+  it in 25 s and the whole app in 27 min). The publish step and the AUR need iOS, so no GitHub
+  release yet.
+- Fixes (main/`next` and branch `release/0.2.7` = bb084d1 + these two, no app code):
+  3795e87/9c8e0c2 the TestFlight upload gets 30 min (`ASC_UPLOAD_SECS`) and is otherwise a
+  warning; a step in release.yml deletes the simulator's build before the device build (df
+  before/after) and the iOS job gets 240 min (f17a361). Plan: once CI passes on
+  `release/0.2.7`, move `v0.2.7` there (no GitHub release was published; Play's step skips a
+  version code it already has) for a fresh release run.
+
 ## 2026-12-24 (Claude Code, early UTC): onion image from next on the stack, 0.2.7 gate
 - **Onions were down ~7% of the time**: 209 (onion) and 161 (push-onion) watchdog restarts in
   the 7 days to 12-24, mostly back-to-back loops (stuck 4 min, up 1 min, stuck again) on dead
