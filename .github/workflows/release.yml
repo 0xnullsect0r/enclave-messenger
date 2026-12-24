@@ -495,7 +495,7 @@ jobs:
     # ios-store-check.yml now gets Apple's verdict on a build before a tag.
     # Move the runner on when Apple ships the next major Xcode.
     runs-on: xcode-27
-    timeout-minutes: 180
+    timeout-minutes: 240
     environment: ${{ needs.prepare.outputs.dry == 'true' && 'dry-run' || 'release-apple' }}
     env:
       ENCLAVE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -552,6 +552,15 @@ jobs:
             echo "the app didn't reach its first state in 180 s"
             exit 1
           fi
+      # The simulator's build isn't needed again, and two release builds of
+      # the app (simulator, then devices) in one job left 0.2.7's device
+      # build stalled for over an hour on a crate the store check (one
+      # build) compiled in 25 s: the runner's disk is small.
+      - name: Room for the device build (the simulator's build goes)
+        run: |
+          df -h . | tail -1
+          rm -rf nym/target/aarch64-apple-ios-sim target/aarch64-apple-ios-sim
+          df -h . | tail -1
       - name: The app for devices (signed and sent to TestFlight on a release)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
