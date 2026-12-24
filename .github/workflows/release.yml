@@ -568,12 +568,13 @@ jobs:
             echo "the app didn't reach its first state in 180 s"
             exit 1
           fi
-      # The simulator's build isn't needed again, and two release builds of
-      # the app (simulator, then devices) in one job left 0.2.7's device
-      # build stalled for over an hour on a crate the store check (one
-      # build) compiled in 25 s: the runner's disk is small.
-      - name: Room for the device build (the simulator's build goes)
+      # The simulator the check booted keeps running, and with it 0.2.7's
+      # device build stalled for over an hour (once on a Rust crate the
+      # store check, which boots none, compiles in 25 s; once in lyrebird's
+      # Go build, 24 s there). It is shut down, and its build goes too.
+      - name: Room for the device build (the simulator stops, its build goes)
         run: |
+          xcrun simctl shutdown all || true
           df -h . | tail -1
           rm -rf nym/target/aarch64-apple-ios-sim target/aarch64-apple-ios-sim
           df -h . | tail -1
