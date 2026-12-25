@@ -532,6 +532,8 @@ async fn the_emergency_pin_erases_a_closed_profile() {
     }
     let s = next_snapshot(&mut rd, |s| !s.locked).await;
     assert!(s.my_name.is_empty(), "a new start");
+    // The welcome screen offers setup again, not "Opening your profile…".
+    assert!(!s.has_profile, "nothing is on the device after the erase");
     drop(rd);
     drop(wr);
     let _ = tokio::task::spawn_blocking(move || child.wait_with_output()).await;

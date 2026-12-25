@@ -486,6 +486,10 @@ struct Engine {
     /// would replace it, so the window says why instead (and Create
     /// refuses).
     open_error: Option<String>,
+    /// The profile already on the device is being opened at start (tried
+    /// again while another copy holds it): the window shows "Opening…",
+    /// never setup, meanwhile.
+    opening_profile: bool,
     unlock_error: String,
     /// The open profile has a passphrase (so "Lock now" makes sense).
     passphrase_set: bool,
@@ -1520,6 +1524,7 @@ pub async fn run_with(
         code_words_english: false,
         locked: false,
         open_error: None,
+        opening_profile: false,
         unlock_error: String::new(),
         passphrase_set: false,
         lock: None,
@@ -1591,6 +1596,7 @@ pub async fn run_with(
         // after login: tried again for a while before it counts.
         let mut tries = 0;
         let mut waiting = false;
+        e.opening_profile = true;
         loop {
             match Client::open(e.options(None), Arc::clone(&e.transport)) {
                 Ok(mut c) => {
@@ -1643,6 +1649,7 @@ pub async fn run_with(
             }
             break;
         }
+        e.opening_profile = false;
         if e.open_error.is_none() && (e.status == "Opening your profile…" || e.status == IN_USE) {
             e.status.clear();
         }
@@ -6359,6 +6366,9 @@ impl Engine {
     /// to the welcome screen.
     fn erase_local(&mut self) {
         self.open_error = None;
+        // Nothing is on the device now: no passphrase to ask for either
+        // (the snapshot's `has_profile` goes by it).
+        self.passphrase_set = false;
         if let Some(c) = self.client.take() {
             let _ = c.erase();
         }
@@ -6436,8 +6446,13 @@ impl Engine {
             username_problem: self.username_problem.clone(),
             usernames: self.kt.is_some() || self.foundation.is_some(),
             can_join: matches!(self.mode, Mode::Server { .. }),
+            // What the engine knows, not whether a file is there: a restore
+            // or setup that failed half way leaves `profile.redb` behind,
+            // and the welcome screen then offered nothing but "Opening…".
             has_profile: self.client.is_some()
-                || matches!(&self.mode, Mode::Server { profile, .. } if profile.join("profile.redb").exists()),
+                || self.open_error.is_some()
+                || self.opening_profile
+                || self.passphrase_set,
             open_failed: self.open_error.is_some(),
             join_code: self.join_code.clone(),
             join_words: self.join_words.clone(),

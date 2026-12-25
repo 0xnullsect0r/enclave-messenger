@@ -1558,7 +1558,13 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
     let w = ui.as_weak();
     ui.on_step_chat(move |by| {
         let Some(ui) = w.upgrade() else { return };
-        let ids: Vec<String> = ui.get_contacts().iter().map(|c| c.id.to_string()).collect();
+        // The list as shown: message requests above the conversations.
+        let ids: Vec<String> = ui
+            .get_requests()
+            .iter()
+            .chain(ui.get_contacts().iter())
+            .map(|c| c.id.to_string())
+            .collect();
         if let Some(id) = step(&ids, ui.get_current_id().as_str(), by) {
             ui.invoke_select(id.into());
         }
