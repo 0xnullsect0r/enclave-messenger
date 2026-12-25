@@ -695,6 +695,9 @@ fn since_start() -> u128 {
     STARTED.get().map_or(0, |t| t.elapsed().as_millis())
 }
 
+/// The status line while Tor starts again with bridges just chosen.
+const BRIDGES_CONNECTING: &str = "Connecting to Tor with the new bridge settings…";
+
 /// What the window says while another copy of Enclave has the profile open.
 const IN_USE: &str = "Another copy of Enclave has your profile open. Waiting for it to close…";
 const OPEN_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
@@ -4986,7 +4989,7 @@ impl Engine {
             self.status =
                 "Still connecting to your server. On a new device this can take a minute…".into();
         } else {
-            self.status = "Connecting to Tor with the new bridge settings…".into();
+            self.status = BRIDGES_CONNECTING.into();
         }
     }
 
@@ -5284,6 +5287,12 @@ impl Engine {
                 Err(_) => 3,
             };
             self.tor_blocked = self.tor_state == 2;
+            // "Connecting… new bridge settings" stayed after Tor came up
+            // through them (nothing else cleared it): it goes once Tor is
+            // up, or has failed (the home screen then says what helps).
+            if self.status == BRIDGES_CONNECTING && matches!(self.tor_state, 1 | 2 | 5) {
+                self.status.clear();
+            }
             if self.tor_state == 1
                 && !TOR_UP_LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed)
             {

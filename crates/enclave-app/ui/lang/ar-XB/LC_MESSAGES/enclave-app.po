@@ -1762,12 +1762,20 @@ msgid "Enclave is locked"
 msgstr "‫Enclave is locked‬"
 
 #: ui/app.slint
+msgid "Enclave locks itself when you haven't used it for a while, and your Enclave PIN opens it again. Messages keep arriving while it's locked."
+msgstr "‫Enclave locks itself when you haven't used it for a while, and your Enclave PIN opens it again. Messages keep arriving while it's locked.‬"
+
+#: ui/app.slint
 msgid "Enclave locks itself when you haven't used it for a while, and your PIN opens it again. Messages keep arriving while it's locked."
 msgstr "‫Enclave locks itself when you haven't used it for a while, and your PIN opens it again. Messages keep arriving while it's locked.‬"
 
 #: ui/app.slint
 msgid "Enclave locks itself when you haven't used it for a while, and your passphrase opens it again."
 msgstr "‫Enclave locks itself when you haven't used it for a while, and your passphrase opens it again.‬"
+
+#: ui/app.slint
+msgid "Enclave locks itself when you haven't used it for a while, and your {} or your Enclave PIN opens it again. Messages keep arriving while it's locked."
+msgstr "‫Enclave locks itself when you haven't used it for a while, and your ‬{}‫ or your Enclave PIN opens it again. Messages keep arriving while it's locked.‬"
 
 #: ui/app.slint
 msgid "Enclave locks itself when you haven't used it for a while, and your {} or your phone's screen lock opens it again. Messages keep arriving while it's locked."

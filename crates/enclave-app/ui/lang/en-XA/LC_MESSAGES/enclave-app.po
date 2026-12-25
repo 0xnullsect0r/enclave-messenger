@@ -1762,12 +1762,20 @@ msgid "Enclave is locked"
 msgstr "[Éñçlávé ís lóçkéd······]"
 
 #: ui/app.slint
+msgid "Enclave locks itself when you haven't used it for a while, and your Enclave PIN opens it again. Messages keep arriving while it's locked."
+msgstr "[Éñçlávé lóçks ítsélf whéñ ýóú hávéñ't úséd ít fór á whílé, áñd ýóúr Éñçlávé PÍÑ ópéñs ít ágáíñ. Mésságés kéép árrívíñg whílé ít's lóçkéd.······················································]"
+
+#: ui/app.slint
 msgid "Enclave locks itself when you haven't used it for a while, and your PIN opens it again. Messages keep arriving while it's locked."
 msgstr "[Éñçlávé lóçks ítsélf whéñ ýóú hávéñ't úséd ít fór á whílé, áñd ýóúr PÍÑ ópéñs ít ágáíñ. Mésságés kéép árrívíñg whílé ít's lóçkéd.···················································]"
 
 #: ui/app.slint
 msgid "Enclave locks itself when you haven't used it for a while, and your passphrase opens it again."
 msgstr "[Éñçlávé lóçks ítsélf whéñ ýóú hávéñ't úséd ít fór á whílé, áñd ýóúr pássphrásé ópéñs ít ágáíñ.·····································]"
+
+#: ui/app.slint
+msgid "Enclave locks itself when you haven't used it for a while, and your {} or your Enclave PIN opens it again. Messages keep arriving while it's locked."
+msgstr "[Éñçlávé lóçks ítsélf whéñ ýóú hávéñ't úséd ít fór á whílé, áñd ýóúr ···························{} ór ýóúr Éñçlávé PÍÑ ópéñs ít ágáíñ. Mésságés kéép árrívíñg whílé ít's lóçkéd.·······························]"
 
 #: ui/app.slint
 msgid "Enclave locks itself when you haven't used it for a while, and your {} or your phone's screen lock opens it again. Messages keep arriving while it's locked."

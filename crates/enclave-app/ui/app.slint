@@ -5314,7 +5314,13 @@ export component AppWindow inherits Window {
             Rectangle { height: 1px; background: Tokens.hairline; }
             sec-lock := Body { text: @tr("Screen lock"); font-weight: 600; }
             Secondary {
-                text: root.can-lock
+                // An Enclave PIN (pin-length) or a passphrase from an
+                // earlier version; with biometric unlock on, that too.
+                text: root.can-lock && root.pin-length > 0 && root.biometric-on && root.biometric != ""
+                    ? @tr("Enclave locks itself when you haven't used it for a while, and your {} or your Enclave PIN opens it again. Messages keep arriving while it's locked.", root.biometric)
+                    : root.can-lock && root.pin-length > 0
+                    ? @tr("Enclave locks itself when you haven't used it for a while, and your Enclave PIN opens it again. Messages keep arriving while it's locked.")
+                    : root.can-lock
                     ? @tr("Enclave locks itself when you haven't used it for a while, and your passphrase opens it again.")
                     : root.app-lock
                         ? @tr("Enclave locks itself when you haven't used it for a while, and your PIN opens it again. Messages keep arriving while it's locked.")
