@@ -50,11 +50,14 @@ pub const STREAMS_PER_CIRCUIT: u32 = 16;
 /// `DegradedReachable`) before the program exits for its restart. Arti
 /// sometimes sat in `Bootstrapping` for an hour (Ari's stack, 2026-12-13)
 /// while a restart came up in seconds; the healthcheck only says the
-/// address was written once. 3 minutes: of the passing Bootstrappings
-/// on the stack (2026-12-13/14, both onions) all but one cleared within
-/// 17 s and that one in 147 s; a stuck one never did; 10 minutes meant
-/// ten minutes nobody could reach the server.
-pub const STUCK: std::time::Duration = std::time::Duration::from_secs(180);
+/// address was written once. 1 minute: of the passing Bootstrappings on
+/// the stack (both onions, 2026-12-13/14) all but one cleared within 17 s,
+/// a stuck one never did, and a restart is reachable again in about 10 s
+/// (fresh introduction points, [`forget_intro_points`]). So waiting longer
+/// only adds downtime: at 3 minutes the stack still lost ~190 s per stall,
+/// about twelve times a day (2026-12-24/25), where 1 minute loses ~70 s;
+/// the one slow clearing (147 s) is better off restarted too.
+pub const STUCK: std::time::Duration = std::time::Duration::from_secs(60);
 /// Before the service has been reachable once: a first publish from a
 /// cold start (new state, a CI runner) can take minutes, and [`STUCK`]
 /// killed it half way (the Live networks onion step, 2026-12-13).
@@ -194,7 +197,7 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
                 let state = state.clone();
                 tokio::spawn(async move {
                     loop {
-                        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
                         let since = *down_since.lock().unwrap_or_else(|e| e.into_inner());
                         let limit = if was_up.load(std::sync::atomic::Ordering::Relaxed) {
                             STUCK
@@ -204,9 +207,9 @@ async fn run(args: &[String], public: &std::path::Path, addr_file: &str) -> Resu
                         if since.is_some_and(|t| t.elapsed() > limit) {
                             let gone = forget_intro_points(&state);
                             eprintln!(
-                                "enclave-onion: unreachable for over {} minutes; exiting for a restart \
+                                "enclave-onion: unreachable for over {} s; exiting for a restart \
                                  ({gone} saved introduction point files dropped)",
-                                limit.as_secs() / 60
+                                limit.as_secs()
                             );
                             std::process::exit(75);
                         }
