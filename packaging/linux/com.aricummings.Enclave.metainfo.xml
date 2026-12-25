@@ -83,6 +83,11 @@
     <color type="primary" scheme_preference="dark">#111412</color>
   </branding>
   <releases>
+    <release version="0.2.8" date="2026-12-25">
+      <description>
+        <p>Your server stays reachable: when Tor's onion service stalls it comes back within a minute instead of minutes. Requests sent just after midnight UTC no longer fail. On a computer, Ctrl+F searches, Alt+Up and Down or Ctrl+Tab move between conversations, Ctrl+N adds someone, Escape closes what is open, and Up edits your last message. Reopening Enclave never offers setup over your account, and Android builds retry when downloads are busy.</p>
+      </description>
+    </release>
     <release version="0.2.7" date="2026-12-13">
       <description>
         <p>Unlocking with your Enclave PIN or fingerprint takes about a second. On phones, tapping a message's text selects it, with reactions, reply, forward, edit and delete on screen, and calls have a speaker button. Photos, files and linking a new device are much faster: their pieces travel several at once. Private-route calls connect, hanging up ends a call at once, adding someone by username works again, screens fit small phones and large text, and Tor is updated with its security fixes.</p>
