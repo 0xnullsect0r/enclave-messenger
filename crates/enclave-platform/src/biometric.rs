@@ -40,12 +40,19 @@ pub fn available() -> bool {
 
 /// Ask the person (blocking until they answer, up to a minute). `window`
 /// is the window to attach the prompt to (Windows: its HWND), or 0.
+/// `own_pin`: the account has an Enclave PIN, which is then the only
+/// fallback. On Android the prompt takes a fingerprint or face alone, not
+/// the phone's own PIN (which opened Enclave without its PIN), and its
+/// fallback button goes back to Enclave's dial pad. Without one (the
+/// phone's screen lock as Enclave's lock) the screen lock is the fallback.
+/// Not yet on Apple platforms (an iPhone with a passcode but no Face ID or
+/// Touch ID offers "your passcode" as the unlock): unchanged there.
 #[allow(unused_variables)]
-pub fn verify(window: u64, reason: &str) -> bool {
+pub fn verify(window: u64, reason: &str, own_pin: bool) -> bool {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     return apple::verify(reason);
     #[cfg(target_os = "android")]
-    return android::verify(reason);
+    return android::verify(reason, own_pin);
     #[cfg(windows)]
     return win::verify(window, reason);
     #[allow(unreachable_code)]
@@ -134,7 +141,7 @@ pub(crate) mod android {
             .unwrap_or(false)
     }
 
-    pub fn verify(reason: &str) -> bool {
+    pub fn verify(reason: &str, own_pin: bool) -> bool {
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
         if let Ok(mut w) = WAITING.lock() {
             *w = Some(tx);
@@ -144,8 +151,8 @@ pub(crate) mod android {
             env.call_method(
                 a,
                 "authenticate",
-                "(Ljava/lang/String;)V",
-                &[JValue::Object(&r)],
+                "(Ljava/lang/String;Z)V",
+                &[JValue::Object(&r), JValue::Bool(u8::from(own_pin))],
             )
             .map(|_| ())
         })

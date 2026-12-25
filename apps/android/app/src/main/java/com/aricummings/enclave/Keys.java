@@ -54,11 +54,14 @@ final class Keys {
 
     /**
      * The Enclave PIN kept for biometric unlock (docs/14-storage.md §5): its
-     * key works only for 30 s after the person is recognised (a strong
-     * biometric, or the screen lock that is the prompt's fallback). With the
-     * screen lock allowed, Android doesn't invalidate such a key when a new
-     * fingerprint or face is enrolled (that needs a biometric on every use);
-     * whoever can enrol one knows the screen lock, which opens it anyway.
+     * key works only for 30 s after a strong biometric recognises the
+     * person, never after the phone's own screen lock (which opened Enclave
+     * without its PIN: the prompt offers the Enclave PIN's dial pad
+     * instead). Keys made before 0.2.8 also took the screen lock; the
+     * prompt no longer offers it, and turning biometric unlock off and on
+     * makes a new one. A fingerprint enrolled later does not invalidate it
+     * (Android does that only for keys authorised on every use, not for a
+     * window of seconds); whoever can enrol one knows the phone's PIN.
      */
     private static boolean authBound(String account) {
         return account.endsWith("enclave-pin-unlock");
@@ -91,8 +94,7 @@ final class Keys {
                 if (authBound(account)) {
                     b.setUserAuthenticationRequired(true);
                     if (Build.VERSION.SDK_INT >= 30) {
-                        b.setUserAuthenticationParameters(30, KeyProperties.AUTH_BIOMETRIC_STRONG
-                                | KeyProperties.AUTH_DEVICE_CREDENTIAL);
+                        b.setUserAuthenticationParameters(30, KeyProperties.AUTH_BIOMETRIC_STRONG);
                     } else {
                         b.setUserAuthenticationValidityDurationSeconds(30);
                     }

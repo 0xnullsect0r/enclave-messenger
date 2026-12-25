@@ -773,13 +773,22 @@ public class EnclaveActivity extends android.app.NativeActivity {
         return km != null && km.isDeviceSecure();
     }
 
-    /** Ask for a fingerprint or face (or the screen lock instead); the
-     *  answer goes to nativeAuthenticated. */
+    /** Ask for a fingerprint or face; the answer goes to
+     *  nativeAuthenticated. With an Enclave PIN (ownPin) nothing else: the
+     *  prompt's button gives up, and Enclave's dial pad shows (the phone's
+     *  own PIN opened Enclave without its PIN). Without one, the phone's
+     *  screen lock is the fallback. */
     @SuppressWarnings("deprecation")
-    public void authenticate(String title) {
+    public void authenticate(String title, boolean ownPin) {
         runOnUiThread(() -> {
             BiometricPrompt.Builder b = new BiometricPrompt.Builder(this).setTitle(title);
-            if (Build.VERSION.SDK_INT >= 30) {
+            if (ownPin) {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
+                }
+                b.setNegativeButton("Use Enclave PIN", getMainExecutor(),
+                        (dialog, which) -> nativeAuthenticated(false));
+            } else if (Build.VERSION.SDK_INT >= 30) {
                 b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG
                         | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
             } else {

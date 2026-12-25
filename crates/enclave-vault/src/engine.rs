@@ -4251,7 +4251,7 @@ impl Engine {
                     return;
                 }
                 let ok = tokio::task::spawn_blocking(move || {
-                    enclave_platform::biometric::verify(window, "Unlock Enclave")
+                    enclave_platform::biometric::verify(window, "Unlock Enclave", true)
                 })
                 .await
                 .unwrap_or(false);
@@ -6212,7 +6212,7 @@ impl Engine {
         };
         if cfg!(target_os = "android") {
             let ok = tokio::task::spawn_blocking(|| {
-                enclave_platform::biometric::verify(0, "Turn on biometric unlock")
+                enclave_platform::biometric::verify(0, "Turn on biometric unlock", true)
             })
             .await
             .unwrap_or(false);
