@@ -16,6 +16,32 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-25 (Claude Code, early UTC): 0.2.8 cut, emulator test of PIN, fingerprint and bridges
+- **0.2.8** (8b65bb1 on main): the onion watchdog (stuck service back within about a minute),
+  the midnight-UTC request key, desktop shortcuts and Up-to-edit, no setup offered over an
+  account, Android Gradle retries. Tag `v0.2.8` at 8b65bb1 once main's CI (51721470548) is
+  green. `next` has 1b41298 on top (bridge status line, Screen lock wording) for 0.2.9.
+- Two working copies were in play (AriPC and the aetheris host, when Aetheris moved the
+  session): consolidated on `next`; check `git log origin/next` against both before working.
+- **Emulator test** (AVD `enclave-pin`, port 5570; emulator-5600/5610 are other agents'):
+  - Enclave PIN: cold start to the dial pad 4.5 s; PIN to the home screen 3 s.
+  - Fingerprint (enrolled with `adb emu finger touch 1`; the AVD's screen lock is PIN 1357):
+    turning it on asks for the finger; Lock now brings the prompt at once; finger to unlocked
+    about 2 s (sensor 54.24 → vault 56.29). The dial pad stays the fallback.
+  - **Open (Ari to decide):** the fingerprint prompt's "Use PIN" is the *phone's* PIN
+    (`authenticate()` allows DEVICE_CREDENTIAL; the key in `Keys.java` takes it too), and it
+    opens Enclave without the Enclave PIN. Documented as deliberate (docs/14-storage.md §5:
+    whoever knows the screen lock can enrol a finger anyway). Tighter option: biometric-only
+    prompt, "Use Enclave PIN" falling back to the dial pad, key invalidated on new enrolment.
+  - Bridges: cold start with the built-in (obfs4) bridges: first sync 33 s (9 s without);
+    with meek: Tor up 60 s. meek from the host: ready 27 s (CDN77 front answers some 502s).
+  - **Open:** switching bridges while Enclave runs (Android, in-process netd/tord): meek →
+    built-in connected; built-in → meek ended "Tor didn't start. Restart Enclave, or set a
+    bridge below" (restart fixes it). enclave-tord's own lines don't reach logcat, so the cause
+    isn't known yet (suspects: the old tord thread still holding its state claim or port).
+  - Small: "Remove PIN" in Settings reaches the right edge on a 1080 px phone; Settings opens
+    where it was last scrolled, so the jump buttons can be off screen.
+
 ## 2026-12-24 (Claude Code, day): 0.2.7 released
 - **v0.2.7 is out** (2026-12-24 17:41 UTC): GitHub release with 34 assets (desktop for Linux,
   macOS, Windows; APKs and .aab; .ipa; Flatpak; SBOMs; checksums, signatures, provenance),
