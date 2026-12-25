@@ -1535,6 +1535,14 @@ pub fn run(args: Vec<String>) -> Result<(), slint::PlatformError> {
             ui.set_pins_open(false);
             ui.set_reply_seq("".into());
             ui.set_mention_open(false);
+            // An edit belongs to the conversation it was begun in: its
+            // message number means another message here (numbers count per
+            // conversation), so saving it would rewrite that one with this
+            // text and send it to the wrong person. Moving away ends it.
+            if !ui.get_editing_seq().is_empty() {
+                ui.set_editing_seq("".into());
+                ui.set_draft("".into());
+            }
         }
         let _ = t.send(Cmd::Select(id.to_string()));
     });

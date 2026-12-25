@@ -724,10 +724,26 @@ fn refresh_server_list(
     }
     match std::fs::read(path) {
         Ok(b) => {
+            publish_server_list(&cfg.server.public_dir, &b);
             server.set_server_list(b);
             *seen = Some(modified);
         }
         Err(e) => eprintln!("{}: {e}", path.display()),
+    }
+}
+
+/// A copy of the list in use, at `public_dir/server-list.bin`, for the
+/// stack's relay and witness: they mount the public volume, not the
+/// server's data directory (its database). Written whole and renamed into
+/// place, so a reader never sees half a list. The list is signed and public.
+fn publish_server_list(public_dir: &std::path::Path, list: &[u8]) {
+    let path = public_dir.join("server-list.bin");
+    let tmp = public_dir.join("server-list.bin.tmp");
+    let done = std::fs::create_dir_all(public_dir)
+        .and_then(|()| std::fs::write(&tmp, list))
+        .and_then(|()| std::fs::rename(&tmp, &path));
+    if let Err(e) = done {
+        eprintln!("{}: {e}", path.display());
     }
 }
 

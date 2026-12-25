@@ -333,13 +333,15 @@ services:
       ENCLAVE_WITNESS__OPERATOR: ${OPERATOR}
       ENCLAVE_WITNESS__FAMILY: ${FAMILY}
       ENCLAVE_WITNESS__URL: https://${DOMAIN}
-      # The list the server keeps current (registrar pushes), not the copy
-      # from setup: that one goes stale and then expires.
-      ENCLAVE_WITNESS__SERVER_LIST: /var/lib/enclave/server/server-list.bin
+      # The list the server keeps current (registrar pushes; it publishes
+      # a copy to the public volume), not the copy from setup: that one
+      # goes stale and then expires. Until the server has published one the
+      # setup copy beside the foundation key is used.
+      ENCLAVE_WITNESS__SERVER_LIST: /var/lib/enclave/public/server-list.bin
     volumes:
       - ./config/witness.toml:/etc/enclave/witness.toml:ro
       - ./foundation:/etc/enclave/foundation:ro
-      - server-data:/var/lib/enclave/server:ro
+      - public:/var/lib/enclave/public:ro
       - witness-keys:/var/lib/enclave/witness-keys
       - witness-data:/var/lib/enclave/witness
     networks: [backend]
@@ -415,13 +417,13 @@ services:
       ENCLAVE_RELAY__FAMILY: ${FAMILY}
       ENCLAVE_RELAY__PUBLIC_ADDR: ${RELAY_PUBLIC_ADDR}
       # The list the server keeps current (its peers), as the witness.
-      ENCLAVE_RELAY__SERVER_LIST: /var/lib/enclave/server/server-list.bin
+      ENCLAVE_RELAY__SERVER_LIST: /var/lib/enclave/public/server-list.bin
     ports:
       - "${RELAY_PORT:-51820}:51820/udp"
     volumes:
       - ./config/relay.toml:/etc/enclave/relay.toml:ro
       - ./foundation:/etc/enclave/foundation:ro
-      - server-data:/var/lib/enclave/server:ro
+      - public:/var/lib/enclave/public:ro
       - relay-keys:/var/lib/enclave/relay-keys
       - relay-data:/var/lib/enclave/relay
     networks: [edge]
@@ -605,7 +607,7 @@ services:
       - --foundation
       - ${FOUNDATION_PUB:-/etc/enclave/foundation/foundation.pub}
       - --server-list
-      - /var/lib/enclave/server/server-list.bin
+      - /var/lib/enclave/public/server-list.bin
       - --password-file
       - /run/secrets/review-password
       - --tord
@@ -617,7 +619,7 @@ services:
     volumes:
       - ./foundation:/etc/enclave/foundation:ro
       - ./review-password:/run/secrets/review-password:ro
-      - server-data:/var/lib/enclave/server:ro
+      - public:/var/lib/enclave/public:ro
       - review-data:/var/lib/enclave/review
     tmpfs: [/tmp]
     networks: [egress, edge]
