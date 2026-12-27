@@ -52,10 +52,13 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   (ProVerif, Tamarin stay blocking), commit on next → main, let CI pass, move tag `v0.2.9` to
   that commit (nothing published, so safe), release, verify, then **restore blocking at once**.
   PR #42 shows merged.
-- **#48 still red** (run 52066769303): `crates/enclave-app/licenses.txt` out of date (run
-  `cargo xtask licenses`, commit), and the iOS dry run still fails in sysinfo 0.38 (RTM_IFINFO2,
-  proc_pidinfo…) even with libc held at 0.2.191: so libc wasn't the cause; find which bump
-  changed what sysinfo compiles against for aarch64-apple-ios.
+- **#48** fixed again in 8053cb4 (CI pending): licences regenerated; the iOS failure was the
+  **nym/** lock: next resolves libc 0.2.189 there (enclave-mobile for iOS), and sysinfo 0.38.4's
+  Apple code doesn't build against 0.2.190+. Holding it means tokio 1.54 in nym/ (1.55 → mio
+  1.2.5 → libc 0.2.190), so nym/Cargo.lock is next's plus only what the new majors need.
+  Merge when its CI is green (CryptoVerif aside, INRIA). Then rebase `deps/crypto-1`/`-2` onto
+  next (both already sit on 8053cb4, licences regenerated) and let their CI run (cancelled so
+  far to keep runners for the release).
 - Crypto majors pushed as branches, CI cancelled to free runners for the release (re-run
   them after #48): `deps/crypto-1` (bac1365: libcrux 0.0.13, fiat-crypto 0.3, hqc-kem rc.3,
   fips205 0.5, libcrux-kmac 0.0.4; ml-kem held at 0.3.7, its keccak needs a cpufeatures build
