@@ -4208,7 +4208,7 @@ version = "5.19.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zbus]]
-version = "6.6.0"
+version = "6.9.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zbus-lockstep]]
@@ -4224,7 +4224,7 @@ version = "5.19.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zbus_macros]]
-version = "6.6.0"
+version = "6.9.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zbus_names]]
@@ -4303,8 +4303,12 @@ criteria = "safe-to-deploy"
 version = "1.0.23"
 criteria = "safe-to-deploy"
 
+[[exemptions.zocket]]
+version = "0.2.2"
+criteria = "safe-to-deploy"
+
 [[exemptions.zruntime]]
-version = "0.2.4"
+version = "0.2.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.zstd]]

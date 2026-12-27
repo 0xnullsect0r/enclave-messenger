@@ -11,6 +11,15 @@ yanked = "deny"
 # both via Slint) are tracked upstream rather than blocking CI.
 unmaintained = "workspace"
 ignore = [
+    # zbus 5 stops reading a connection at a message header field it doesn't
+    # know (RUSTSEC-2026-0724, fixed only in zbus 6.9; no 5.x release). Our
+    # own zbus 6 is at 6.9; zbus 5 is still pulled in by accesskit_unix, oo7
+    # and ashpd 0.13 (Linux desktop: accessibility, Secret Service, portals),
+    # whose releases require ^5. The effect on Enclave is local and limited:
+    # a peer on the user's session bus could cut the app off from D-Bus
+    # (notifications, keyring, accessibility); nothing is read or forged.
+    # Drop this as soon as those crates move to zbus 6.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5 only via accesskit_unix/oo7/ashpd (no 5.x fix); local session-bus denial of D-Bus at worst; own zbus 6 at 6.9" },
     # chrono is flagged unmaintained, with no fixed release. It stays in the
     # build through Slint (i-slint-core) whatever Enclave's own crates use.
     # Drop this when Slint moves off it.
