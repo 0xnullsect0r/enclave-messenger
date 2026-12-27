@@ -96,8 +96,8 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
     built-in connected; built-in → meek ended "Tor didn't start. Restart Enclave, or set a
     bridge below" (restart fixes it). enclave-tord's own lines don't reach logcat, so the cause
     isn't known yet (suspects: the old tord thread still holding its state claim or port).
-  - Small: "Remove PIN" in Settings reaches the right edge on a 1080 px phone; Settings opens
-    where it was last scrolled, so the jump buttons can be off screen.
+  - Small (fixed 2026-12-27, a862c39): "Remove PIN" reached the right edge on a 1080 px phone
+    (own row on phones now); Settings opened where last scrolled (now at the top from home).
 
 ## 2026-12-24 (Claude Code, day): 0.2.7 released
 - **v0.2.7 is out** (2026-12-24 17:41 UTC): GitHub release with 34 assets (desktop for Linux,
