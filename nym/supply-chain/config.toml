@@ -121,11 +121,11 @@ version = "1.1.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.akd]]
-version = "0.13.1"
+version = "0.13.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.akd_core]]
-version = "0.13.1"
+version = "0.13.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.aligned]]
@@ -1433,7 +1433,7 @@ version = "0.5.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.futures-lite]]
-version = "2.7.0"
+version = "2.6.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.futures-rustls]]
@@ -1757,7 +1757,7 @@ version = "0.24.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.hyper-rustls]]
-version = "0.27.11"
+version = "0.27.10"
 criteria = "safe-to-deploy"
 
 [[exemptions.hyper-util]]
@@ -2085,7 +2085,7 @@ version = "1.3.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.libc]]
-version = "0.2.191"
+version = "0.2.189"
 criteria = "safe-to-deploy"
 
 [[exemptions.libcrux-aes]]
@@ -2281,7 +2281,7 @@ version = "1.0.19"
 criteria = "safe-to-deploy"
 
 [[exemptions.mac-notification-sys]]
-version = "0.6.16"
+version = "0.6.15"
 criteria = "safe-to-deploy"
 
 [[exemptions.mach2]]
@@ -2333,7 +2333,7 @@ version = "0.8.11"
 criteria = "safe-to-deploy"
 
 [[exemptions.mio]]
-version = "1.2.6"
+version = "1.2.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.ml-dsa]]
@@ -2441,7 +2441,7 @@ version = "8.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.notify-rust]]
-version = "4.19.1"
+version = "4.18.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.notify-types]]
@@ -3561,7 +3561,7 @@ version = "0.21.12"
 criteria = "safe-to-deploy"
 
 [[exemptions.rustls]]
-version = "0.23.49"
+version = "0.23.37"
 criteria = "safe-to-deploy"
 
 [[exemptions.rustls-native-certs]]
@@ -4137,7 +4137,7 @@ version = "0.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.tar]]
-version = "0.4.47"
+version = "0.4.38"
 criteria = "safe-to-deploy"
 
 [[exemptions.target-lexicon]]
@@ -4229,7 +4229,7 @@ version = "1.1.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.tokio]]
-version = "1.55.0"
+version = "1.54.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.tokio-macros]]
@@ -4517,7 +4517,7 @@ version = "0.1.31"
 criteria = "safe-to-deploy"
 
 [[exemptions.tracing-subscriber]]
-version = "0.3.24"
+version = "0.3.23"
 criteria = "safe-to-deploy"
 
 [[exemptions.tracing-test]]
@@ -4904,10 +4904,6 @@ criteria = "safe-to-deploy"
 version = "0.59.3"
 criteria = "safe-to-deploy"
 
-[[exemptions.windows-link]]
-version = "0.101.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.windows-numerics]]
 version = "0.2.0"
 criteria = "safe-to-deploy"
@@ -5228,10 +5224,6 @@ criteria = "safe-to-deploy"
 version = "5.19.0"
 criteria = "safe-to-deploy"
 
-[[exemptions.zbus]]
-version = "6.6.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.zbus-lockstep]]
 version = "0.5.2"
 criteria = "safe-to-deploy"
@@ -5244,16 +5236,8 @@ criteria = "safe-to-deploy"
 version = "5.19.0"
 criteria = "safe-to-deploy"
 
-[[exemptions.zbus_macros]]
-version = "6.9.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.zbus_names]]
 version = "4.3.4"
-criteria = "safe-to-deploy"
-
-[[exemptions.zbus_utils]]
-version = "6.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zbus_xml]]
@@ -5261,7 +5245,7 @@ version = "5.2.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.zcheapstr]]
-version = "1.4.0"
+version = "1.1.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zeno]]
@@ -5324,14 +5308,6 @@ criteria = "safe-to-deploy"
 version = "1.0.23"
 criteria = "safe-to-deploy"
 
-[[exemptions.zocket]]
-version = "0.2.2"
-criteria = "safe-to-deploy"
-
-[[exemptions.zruntime]]
-version = "0.2.5"
-criteria = "safe-to-deploy"
-
 [[exemptions.zstd]]
 version = "0.14.4"
 criteria = "safe-to-deploy"
@@ -5345,11 +5321,11 @@ version = "2.1.3+zstd.1.5.7"
 criteria = "safe-to-deploy"
 
 [[exemptions.zune-core]]
-version = "0.5.6"
+version = "0.5.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.zune-jpeg]]
-version = "0.5.17"
+version = "0.5.15"
 criteria = "safe-to-deploy"
 
 [[exemptions.zvariant]]
