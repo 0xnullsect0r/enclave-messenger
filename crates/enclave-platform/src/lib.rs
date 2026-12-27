@@ -29,6 +29,8 @@
 //! camera) join this crate with the desktop and mobile milestones, behind
 //! features, so `enclave-crypto` keeps depending on only these two.
 
+#[cfg(all(target_os = "android", feature = "phone"))]
+pub mod apk;
 #[cfg(windows)]
 pub mod appcontainer;
 pub mod backup;

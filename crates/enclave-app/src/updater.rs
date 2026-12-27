@@ -11,6 +11,14 @@
 //! install. A package manager's install (`.deb`, `.rpm`, Flatpak, the AUR)
 //! is updated by that package manager, so the app says so instead.
 //!
+//! Android's GitHub release APK (the `fdroid` flavour, not installed by
+//! Google Play) updates itself the same way: the vault's daily release
+//! check over the mixnet offers it, "Update" downloads the APK through
+//! Enclave's own Tor (never straight to GitHub), checks it as above, and
+//! `ApkUpdate.java` makes sure it is signed with the installed app's key
+//! before Android's installer asks the person to confirm. The Play build
+//! is updated by Play and says so.
+//!
 //! "Verify this build" hashes the programs that run ([`build_hashes`]) and
 //! the vault checks them against the release.
 
@@ -51,12 +59,28 @@ pub enum Install {
     Dmg(PathBuf),
     /// An AppImage at this path, replaced in place.
     AppImage(PathBuf),
+    /// Android's GitHub release APK, for this processor (`arm64-v8a`),
+    /// handed to Android's installer, which asks the person.
+    Apk(&'static str),
     /// Updated by something else (a package manager or app store).
     Managed(&'static str),
 }
 
 /// How this copy was installed.
 pub fn install() -> Install {
+    #[cfg(target_os = "android")]
+    {
+        return if enclave_platform::apk::self_update_allowed() {
+            Install::Apk(if cfg!(target_arch = "aarch64") {
+                "arm64-v8a"
+            } else {
+                "x86_64"
+            })
+        } else {
+            Install::Managed("Update Enclave from the store you installed it from.")
+        };
+    }
+    #[allow(unreachable_code)]
     if cfg!(windows) {
         let packaged =
             std::env::current_exe().is_ok_and(|e| e.to_string_lossy().contains("\\WindowsApps\\"));
@@ -105,6 +129,7 @@ pub fn asset(install: &Install, version: &str) -> Option<String> {
         Install::Msix(a) => Some(format!("Enclave-{version}-{a}.msix")),
         Install::Dmg(_) => Some(format!("Enclave-{version}-macos.dmg")),
         Install::AppImage(_) => Some(format!("Enclave-{version}-{}.AppImage", arch())),
+        Install::Apk(abi) => Some(format!("Enclave-{version}-android-{abi}.apk")),
         Install::Managed(_) => None,
     }
 }
@@ -149,12 +174,16 @@ pub fn update(tag: &str, progress: impl Fn(String) + Send + 'static) -> Result<(
         }
         return Err("this install can't update itself".into());
     };
+    if !newer(version, env!("CARGO_PKG_VERSION")) {
+        return Err(format!("{tag} isn't newer than this copy"));
+    }
     progress(format!("Downloading {name}…"));
     let url = format!("{RELEASES}/{tag}/{name}");
     let file = download(&url, &progress)?;
     progress("Checking the download…".into());
     check(tag, &name, &file, now())?;
     progress("Installing…".into());
+    // Android's temporary folder is the app's own cache (TMPDIR).
     let dir = std::env::temp_dir().join(format!("enclave-update-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(&name);
@@ -187,6 +216,10 @@ fn install_file(install: &Install, path: &Path) -> Result<(), String> {
                 .map_err(|e| format!("Add-AppxPackage: {e}"))
         }
         Install::Dmg(app) => replace_app(path, app),
+        #[cfg(target_os = "android")]
+        Install::Apk(_) => enclave_platform::apk::install(path),
+        #[cfg(not(target_os = "android"))]
+        Install::Apk(_) => Err("an APK installs only on Android".into()),
         Install::AppImage(target) => {
             let next = target.with_extension("AppImage.new");
             std::fs::copy(path, &next).map_err(|e| format!("{}: {e}", next.display()))?;
@@ -273,11 +306,34 @@ async fn fetch(url: &str, progress: &dyn Fn(String)) -> Result<Vec<u8>, String> 
     .map_err(|e| e.to_string())?
     .with_root_certificates(roots)
     .with_no_client_auth();
-    let connector = hyper_rustls::HttpsConnectorBuilder::new()
+    let builder = hyper_rustls::HttpsConnectorBuilder::new()
         .with_tls_config(tls)
         .https_only()
-        .enable_http1()
-        .build();
+        .enable_http1();
+    // On a phone the download goes through Enclave's own Tor (tord's SOCKS
+    // port, which the app names in its environment), never straight to
+    // GitHub: the person's address stays out of GitHub's logs, as for
+    // everything else Enclave sends. Without Tor there is no download.
+    #[cfg(target_os = "android")]
+    let connector = {
+        let (Some(socks), Some(secret)) = (
+            std::env::var("ENCLAVE_TOR_SOCKS").ok(),
+            std::env::var("ENCLAVE_TOR_SECRET").ok(),
+        ) else {
+            return Err("Tor isn't running, so the update can't be downloaded privately".into());
+        };
+        let proxy: hyper::Uri = format!("socks5h://{socks}")
+            .parse()
+            .map_err(|e| format!("{socks}: {e}"))?;
+        let mut http = hyper_util::client::legacy::connect::HttpConnector::new();
+        http.enforce_http(false);
+        let socks = hyper_util::client::legacy::connect::proxy::SocksV5::new(proxy, http)
+            .with_auth(enclave_tord_user(), secret)
+            .local_dns(false);
+        builder.wrap_connector(socks)
+    };
+    #[cfg(not(target_os = "android"))]
+    let connector = builder.build();
     let client: hyper_util::client::legacy::Client<_, http_body_util::Empty<bytes::Bytes>> =
         hyper_util::client::legacy::Client::builder(hyper_util::rt::TokioExecutor::new())
             .build(connector);
@@ -334,6 +390,45 @@ async fn fetch(url: &str, progress: &dyn Fn(String)) -> Result<Vec<u8>, String> 
     Err("too many redirects".into())
 }
 
+/// The SOCKS user name tord expects (`enclave_tord::USER`).
+#[cfg(target_os = "android")]
+fn enclave_tord_user() -> String {
+    "enclave".into()
+}
+
+/// Whether release `version` (`1.2.3`, a tag's `v` dropped) is newer than
+/// `current`: numeric parts compared in order, a missing part counting as
+/// 0. A version that isn't numbers is never newer (an update can't be
+/// offered from something unreadable).
+pub fn newer(version: &str, current: &str) -> bool {
+    let parse = |v: &str| -> Option<Vec<u64>> {
+        v.trim_start_matches('v')
+            .split('.')
+            .map(|p| p.parse().ok())
+            .collect()
+    };
+    let (Some(mut a), Some(mut b)) = (parse(version), parse(current)) else {
+        return false;
+    };
+    let n = a.len().max(b.len());
+    a.resize(n, 0);
+    b.resize(n, 0);
+    a > b
+}
+
+/// Whether `file`'s SHA-256 is `hex` (lowercase or not). The signed
+/// release's targets carry it with SHA3-512 and the length, which
+/// [`check`] compares (`enclave_update::Client::check`); this is the same
+/// comparison on its own, for a quick look and for the tests.
+pub fn sha256_is(file: &[u8], hex: &str) -> bool {
+    use sha2::Digest as _;
+    let got: String = sha2::Sha256::digest(file)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    got.eq_ignore_ascii_case(hex.trim())
+}
+
 fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -387,6 +482,43 @@ mod tests {
             Some("Enclave-1.2.3-macos.dmg")
         );
         assert_eq!(asset(&Install::Managed("apt"), "1.2.3"), None);
+        // The GitHub release's APK per processor (Enclave-0.2.8-android-arm64-v8a.apk).
+        assert_eq!(
+            asset(&Install::Apk("arm64-v8a"), "0.2.9").as_deref(),
+            Some("Enclave-0.2.9-android-arm64-v8a.apk")
+        );
+    }
+
+    /// An update is offered only for a newer release: numbers compared
+    /// part by part (0.2.10 after 0.2.9), never a downgrade or the same
+    /// version, never from a version that can't be read.
+    #[test]
+    fn only_a_newer_release_is_an_update() {
+        use super::newer;
+        assert!(newer("0.2.10", "0.2.9"));
+        assert!(newer("v0.3.0", "0.2.99"));
+        assert!(newer("1.0", "0.9.9"));
+        assert!(newer("0.2.9.1", "0.2.9"));
+        assert!(!newer("0.2.9", "0.2.9"));
+        assert!(!newer("0.2.9", "0.2.10"));
+        assert!(!newer("0.2.8", "0.2.9"));
+        assert!(!newer("0.2.9", "0.2.9.0"));
+        assert!(!newer("0.3.0-rc1", "0.2.9"));
+        assert!(!newer("", "0.2.9"));
+    }
+
+    /// The download's SHA-256 is compared in full: one changed byte, or a
+    /// wrong or short digest, fails.
+    #[test]
+    fn the_downloads_sha256_must_match() {
+        use super::sha256_is;
+        // SHA-256("abc"), FIPS 180-2's example.
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert!(sha256_is(b"abc", abc));
+        assert!(sha256_is(b"abc", &abc.to_uppercase()));
+        assert!(!sha256_is(b"abd", abc));
+        assert!(!sha256_is(b"abc", &abc[..63]));
+        assert!(!sha256_is(b"abc", ""));
     }
 
     #[test]

@@ -464,7 +464,7 @@ fn updates(ui: &AppWindow, tx: view::To) {
     ui.on_refuse_call(move |who| {
         let _ = t.send(Cmd::RefuseFromCall(u32::from_ne_bytes(who.to_ne_bytes())));
     });
-    #[cfg(desktop)]
+    #[cfg(any(desktop, target_os = "android"))]
     {
         use crate::updater::{self, Install};
         match updater::install() {
@@ -507,6 +507,11 @@ fn updates(ui: &AppWindow, tx: view::To) {
                         }
                     };
                     match updater::update(&tag, show.clone()) {
+                        // Android's installer asks the person; Enclave
+                        // stays open until they confirm.
+                        Ok(()) if cfg!(target_os = "android") => {
+                            show("Confirm the update in Android's installer.".into());
+                        }
                         // The installer, or the new copy, takes over.
                         Ok(()) => {
                             let _ = slint::quit_event_loop();
@@ -516,10 +521,10 @@ fn updates(ui: &AppWindow, tx: view::To) {
                 });
         });
     }
-    #[cfg(not(desktop))]
+    #[cfg(not(any(desktop, target_os = "android")))]
     {
-        // Phones update from their store; Android's direct APK users get
-        // the notice and the store's or F-Droid's update.
+        // iPhones update from the App Store (Android's GitHub APK updates
+        // itself above; its Play build is told to use Play).
         ui.set_can_self_update(false);
         ui.set_update_how(
             crate::i18n::tr("Update Enclave from the store you installed it from.").into(),

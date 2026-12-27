@@ -965,6 +965,10 @@ msgstr "‫Code for a friend who holds part of your recovery‬"
 msgid "Compare these numbers with {} in person or on a call. If every group matches, tap They match."
 msgstr "‫Compare these numbers with ‬{}‫ in person or on a call. If every group matches, tap They match.‬"
 
+#: enclave-app/src/shell.rs
+msgid "Confirm the update in Android's installer."
+msgstr "‫Confirm the update in Android's installer.‬"
+
 #: ui/app.slint
 msgid "Connected. Your messages travel through it; the first connection of a session can take a minute."
 msgstr "‫Connected. Your messages travel through it; the first connection of a session can take a minute.‬"
@@ -4693,6 +4697,10 @@ msgstr "‫Tor is up, but your server didn't answer through this bridge. It may 
 msgid "Tor is up, but your server didn't answer. This network may be slowing Tor down, or the server may be down for a moment."
 msgstr "‫Tor is up, but your server didn't answer. This network may be slowing Tor down, or the server may be down for a moment.‬"
 
+#: enclave-app/src/updater.rs
+msgid "Tor isn't running, so the update can't be downloaded privately"
+msgstr "‫Tor isn't running, so the update can't be downloaded privately‬"
+
 #: ui/app.slint
 msgid "Tor only"
 msgstr "‫Tor only‬"
@@ -4849,7 +4857,7 @@ msgstr "‫Up to 8 cameras can be on at once. Yours comes on when one goes off.�
 msgid "Update"
 msgstr "‫Update‬"
 
-#: enclave-app/src/shell.rs
+#: enclave-app/src/shell.rs enclave-app/src/updater.rs
 msgid "Update Enclave from the store you installed it from."
 msgstr "‫Update Enclave from the store you installed it from.‬"
 
