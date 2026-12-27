@@ -176,6 +176,10 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
+        tokio::select! {
+            () = arti_let_go(&state) => {}
+            () = gone(&mut stdin) => return ExitCode::SUCCESS,
+        }
         let budget = bootstrap_budget(&bridges);
         let boot = tokio::time::timeout(
             budget,
@@ -340,6 +344,41 @@ async fn claim(
     Ok(Some(f))
 }
 
+/// arti's own lock on its state (`state/state/state.lock`, flock'd), which a
+/// client with bridges must hold to itself.
+const ARTI_LOCK: &str = "state/state/state.lock";
+
+/// How long a tord waits for the arti before it to let go of [`ARTI_LOCK`].
+const ARTI_LET_GO_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Wait (up to [`ARTI_LET_GO_WITHIN`]) until no arti holds its lock in
+/// `state`. Where tord is a thread of the app (Android, iOS), the tord
+/// before this one (the bridges just changed) has let go of our claim, but
+/// its arti can keep arti's lock a while longer, until that runtime's tasks
+/// are gone. A client with bridges then failed at once ("another instance
+/// of Arti has the lock"), and the switch ended in "Tor didn't start" until
+/// the app restarted. A separate tord process lets go of both as it exits.
+async fn arti_let_go(state: &std::path::Path) {
+    let until = tokio::time::Instant::now() + ARTI_LET_GO_WITHIN;
+    while tokio::time::Instant::now() < until {
+        // No lock file yet: no arti has run here.
+        let Ok(f) = std::fs::OpenOptions::new()
+            .write(true)
+            .open(state.join(ARTI_LOCK))
+        else {
+            return;
+        };
+        match try_lock(&f) {
+            Ok(true) => {
+                let _ = unlock(&f);
+                return;
+            }
+            Ok(false) => tokio::time::sleep(CLAIM_POLL).await,
+            Err(_) => return,
+        }
+    }
+}
+
 /// Lock `f` for this process alone, if no one has: `false` when another
 /// holds it. flock on Unix (std's lock is missing on Android), std's on
 /// Windows.
@@ -495,7 +534,9 @@ mod tests {
 
 #[cfg(all(test, unix))]
 mod claim_tests {
-    use super::{CLAIM, CLAIM_FREE_FOR, CLAIM_POLL, claim, try_lock, unlock};
+    use super::{
+        ARTI_LOCK, CLAIM, CLAIM_FREE_FOR, CLAIM_POLL, arti_let_go, claim, try_lock, unlock,
+    };
 
     /// The network started again (or the app was opened again) while the
     /// last tord still held the state directory: once it lets go, the one
@@ -566,6 +607,34 @@ mod claim_tests {
             .unwrap();
         assert!(theirs.is_some());
         assert_eq!(said("spare.txt"), "waiting\nclaimed\n");
+        let _ = std::fs::remove_dir_all(state);
+    }
+
+    /// The bridges changed where tord is a thread of the app: the arti
+    /// before still holds its lock on the state for a moment. The next
+    /// tord waits for it to let go, rather than fail at once.
+    #[tokio::test]
+    async fn waits_for_the_arti_before_to_let_go() {
+        let state = std::env::temp_dir().join(format!("enclave-tord-arti-{}", std::process::id()));
+        let lock = state.join(ARTI_LOCK);
+        // No arti has run here yet.
+        tokio::time::timeout(CLAIM_POLL, arti_let_go(&state))
+            .await
+            .unwrap();
+        std::fs::create_dir_all(lock.parent().unwrap()).unwrap();
+        let held = std::fs::File::create(&lock).unwrap();
+        assert!(try_lock(&held).unwrap());
+        let wait = tokio::spawn({
+            let state = state.clone();
+            async move { arti_let_go(&state).await }
+        });
+        tokio::time::sleep(CLAIM_POLL * 3).await;
+        assert!(!wait.is_finished());
+        unlock(&held).unwrap();
+        tokio::time::timeout(CLAIM_POLL * 3, wait)
+            .await
+            .unwrap()
+            .unwrap();
         let _ = std::fs::remove_dir_all(state);
     }
 }
