@@ -39,6 +39,20 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   bridge status line, Screen lock wording). Release: when next's CI run for 44f4c21 (or a later
   one) is green, fast-forward main to next, tag `v0.2.9` on main, watch release.yml, then check
   the GitHub release's assets, Play, TestFlight, GHCR images, AUR.
+- **v0.2.9 tagged** 2026-12-27 09:10 UTC on 8e3ca0f (main fast-forwarded; next's CI run
+  52066484794 green but CryptoVerif (INRIA down) and the dry run's publish job (cosign download
+  403)). Release run **52086148126**: check it finished, then the GitHub release's assets,
+  Play, TestFlight, GHCR images, AUR. PR #42 shows merged.
+- **#48 still red** (run 52066769303): `crates/enclave-app/licenses.txt` out of date (run
+  `cargo xtask licenses`, commit), and the iOS dry run still fails in sysinfo 0.38 (RTM_IFINFO2,
+  proc_pidinfo…) even with libc held at 0.2.191: so libc wasn't the cause; find which bump
+  changed what sysinfo compiles against for aarch64-apple-ios.
+- Crypto majors pushed as branches, CI cancelled to free runners for the release (re-run
+  them after #48): `deps/crypto-1` (bac1365: libcrux 0.0.13, fiat-crypto 0.3, hqc-kem rc.3,
+  fips205 0.5, libcrux-kmac 0.0.4; ml-kem held at 0.3.7, its keccak needs a cpufeatures build
+  script deny.toml forbids) and `deps/crypto-2` on top (c99a1b1: sha2 0.11, hmac/pbkdf2 0.13,
+  curve25519-dalek 5, ed25519-dalek 3; enclave-tokens keeps sha2/blake2 0.10 until p384
+  moves). Local checks passed; ctgrind only in CI (local valgrind lacks glibc debug info).
 - CI's formal jobs fail at install while INRIA's pages are down (504/timeouts, 2026-12-27):
   c3c2a74 adds `ci/formal/fetch.sh` (retries, opam's content-addressed cache: has ProVerif
   2.05, not CryptoVerif 2.13) and caches the tarballs. CryptoVerif stays red until INRIA is back
