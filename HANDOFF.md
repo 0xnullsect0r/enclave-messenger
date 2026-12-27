@@ -58,10 +58,11 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
 - **RUSTSEC-2026-0724** (zbus 5, published 2026-12-27, fix only in zbus 6.9) failed cargo-deny
   everywhere: ignored with its reason in deny.toml and nym/deny.toml (next ed00dc0, main
   a4e24be), our zbus 6 at 6.9. Drop the ignore when accesskit_unix/oo7/ashpd move to zbus 6.
-- **0.2.9 release commit is now main a4e24be** (v0.2.9 = 8e3ca0f plus that deny ignore). Its CI
-  (52114438106) is green except CryptoVerif (the macOS job flaked on
-  `a_closed_input_is_told_without_reading_it` and passed on re-run). **Move the tag**
-  (`git tag -f -a v0.2.9 a4e24be`, `git push -f origin v0.2.9`: nothing was published) once a
+- **0.2.9 release commit is now main f791439** (v0.2.9 = 8e3ca0f + the zbus deny ignore a4e24be
+  + field-offset 0.3.8, since 0.3.6/0.3.7 were yanked 2026-12-27 and fail cargo-deny). Its CI
+  run is 52179227613 (a4e24be's 52114438106 had been green except CryptoVerif; the macOS job
+  flakes on `a_closed_input_is_told_without_reading_it`, re-run it). **Move the tag**
+  (`git tag -f -a v0.2.9 f791439`, `git push -f origin v0.2.9`: nothing was published) once a
   CI run on the tagged commit concludes success: either INRIA is back (re-run that run's
   failed jobs), or after 2026-12-28 01:14 PST the CryptoVerif job goes non-blocking (Ari's
   decision, below) on main, CI runs, and the tag goes to that commit. Then the release run.
