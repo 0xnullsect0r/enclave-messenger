@@ -179,11 +179,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Ubuntu has no proverif package: build the pinned release from source.
+      # The tarball is cached: INRIA's pages go down for hours.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pv.tgz
+          key: proverif-4871f53c32ab4a04669a060c4886ba5d9080496963fb980a9a62d2c429ceabc4
       - name: Install ProVerif 2.05
         run: |
           sudo apt-get update && sudo apt-get install -y ocaml-nox
-          curl -sSfL -o pv.tgz https://bblanche.gitlabpages.inria.fr/proverif/proverif2.05.tar.gz
-          echo "4871f53c32ab4a04669a060c4886ba5d9080496963fb980a9a62d2c429ceabc4  pv.tgz" | sha256sum -c
+          sha=4871f53c32ab4a04669a060c4886ba5d9080496963fb980a9a62d2c429ceabc4
+          echo "$sha  pv.tgz" | sha256sum -c --quiet 2>/dev/null \
+            || ci/formal/fetch.sh pv.tgz "$sha" https://bblanche.gitlabpages.inria.fr/proverif/proverif2.05.tar.gz
           tar xzf pv.tgz && (cd proverif2.05 && ./build -nointeract)
           echo "PROVERIF=$PWD/proverif2.05/proverif" >> "$GITHUB_ENV"
       - name: Every query gives its expected result
@@ -217,11 +223,16 @@ jobs:
     # secure, INT-CTXT) and EnclaveCombine (secret if any one input is).
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: cv.tgz
+          key: cryptoverif-e6edb422a065bd7d59a452110c1b200104b74d87418eb3e5113a3ff18ec538f5
       - name: Install CryptoVerif 2.13
         run: |
           sudo apt-get update && sudo apt-get install -y ocaml-nox
-          curl -sSfL -o cv.tgz https://bblanche.gitlabpages.inria.fr/CryptoVerif/cryptoverif2.13.tar.gz
-          echo "e6edb422a065bd7d59a452110c1b200104b74d87418eb3e5113a3ff18ec538f5  cv.tgz" | sha256sum -c
+          sha=e6edb422a065bd7d59a452110c1b200104b74d87418eb3e5113a3ff18ec538f5
+          echo "$sha  cv.tgz" | sha256sum -c --quiet 2>/dev/null \
+            || ci/formal/fetch.sh cv.tgz "$sha" https://bblanche.gitlabpages.inria.fr/CryptoVerif/cryptoverif2.13.tar.gz
           tar xzf cv.tgz && (cd cryptoverif2.13 && ./build)
           echo "CRYPTOVERIF=$PWD/cryptoverif2.13/cryptoverif" >> "$GITHUB_ENV"
       - name: Every model's queries are proved
