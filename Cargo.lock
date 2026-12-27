@@ -3107,7 +3107,7 @@ dependencies = [
  "rcgen",
  "rustls",
  "serde",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
  "webpki-roots",
@@ -3202,7 +3202,7 @@ dependencies = [
  "enclave-update",
  "enclave-wire",
  "prost",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "subtle",
  "thiserror 2.0.21",
  "tokio",
@@ -3231,7 +3231,7 @@ dependencies = [
  "hyper-util",
  "redb",
  "serde",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "tokio",
  "zeroize",
 ]
@@ -3394,13 +3394,13 @@ dependencies = [
  "akd_core",
  "async-trait",
  "base64 0.23.1",
- "curve25519-dalek 4.1.3",
- "ed25519-dalek 2.2.0",
+ "curve25519-dalek 5.1.0",
+ "ed25519-dalek 3.0.0",
  "enclave-crypto",
  "enclave-federation",
  "protobuf",
  "redb",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "tokio",
  "unicode-normalization",
@@ -3740,10 +3740,10 @@ dependencies = [
 name = "enclave-slip39"
 version = "0.2.9"
 dependencies = [
- "hmac 0.12.1",
- "pbkdf2",
+ "hmac 0.13.0",
+ "pbkdf2 0.13.0",
  "serde_json",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "zeroize",
 ]
@@ -3819,9 +3819,9 @@ name = "enclave-update"
 version = "0.2.9"
 dependencies = [
  "base64 0.23.1",
- "ed25519-dalek 2.2.0",
+ "ed25519-dalek 3.0.0",
  "enclave-crypto",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "zeroize",
 ]
@@ -3852,7 +3852,7 @@ dependencies = [
  "enclave-vault",
  "gif",
  "jpeg-encoder",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "subtle",
  "tokio",
  "zeroize",
@@ -8304,7 +8304,7 @@ dependencies = [
  "md-5 0.10.6",
  "num",
  "num-bigint-dig 0.9.1",
- "pbkdf2",
+ "pbkdf2 0.12.2",
  "serde",
  "serde_bytes",
  "sha2 0.10.9",
@@ -8579,6 +8579,16 @@ checksum = "f8ed6a7761f76e3b9f92dfb0a60a6a6477c61024b775147ff0973a02653abaf2"
 dependencies = [
  "digest 0.10.7",
  "hmac 0.12.1",
+]
+
+[[package]]
+name = "pbkdf2"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
+dependencies = [
+ "digest 0.11.3",
+ "hmac 0.13.0",
 ]
 
 [[package]]
@@ -14928,8 +14938,8 @@ dependencies = [
  "flate2",
  "resvg 0.51.0",
  "serde_json",
- "sha2 0.10.9",
- "sha3 0.10.9",
+ "sha2 0.11.3",
+ "sha3 0.12.0",
  "tar",
 ]
 

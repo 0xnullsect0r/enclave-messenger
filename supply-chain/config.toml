@@ -2395,6 +2395,10 @@ criteria = "safe-to-deploy"
 version = "0.12.2"
 criteria = "safe-to-deploy"
 
+[[exemptions.pbkdf2]]
+version = "0.13.0"
+criteria = "safe-to-deploy"
+
 [[exemptions.pem]]
 version = "4.0.0"
 criteria = "safe-to-deploy"

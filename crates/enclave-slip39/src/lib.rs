@@ -16,7 +16,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
@@ -219,7 +219,7 @@ fn interpolate(shares: &[RawShare], x: u8) -> Result<Zeroizing<Vec<u8>>> {
 
 fn digest(random: &[u8], secret: &[u8]) -> [u8; DIGEST_LENGTH_BYTES] {
     // HMAC takes keys of any length, so this never fails.
-    let Ok(mut m) = <Hmac<Sha256> as Mac>::new_from_slice(random) else {
+    let Ok(mut m) = <Hmac<Sha256> as KeyInit>::new_from_slice(random) else {
         return [0; DIGEST_LENGTH_BYTES];
     };
     m.update(secret);
