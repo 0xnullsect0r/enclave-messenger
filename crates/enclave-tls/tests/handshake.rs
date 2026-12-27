@@ -63,7 +63,7 @@ async fn hybrid_handshake_carries_data() {
     let (_, conn) = s.get_ref();
     assert_eq!(
         conn.negotiated_key_exchange_group().map(|g| g.name()),
-        Some(NamedGroup::Unknown(SECP384R1_MLKEM1024_ID))
+        Some(NamedGroup::from(SECP384R1_MLKEM1024_ID))
     );
     assert_eq!(
         conn.negotiated_cipher_suite().map(|c| c.suite()),
