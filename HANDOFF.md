@@ -47,6 +47,10 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   once INRIA answers (`curl -I https://bblanche.gitlabpages.inria.fr/CryptoVerif/cryptoverif2.13.tar.gz`),
   `gh run rerun 52086147065`, then when green `gh run rerun 52086148126`; then check the
   GitHub release's assets, Play, TestFlight, GHCR images, AUR. Nothing was published yet.
+  **Ari's decision (2026-12-27 01:13 PST):** wait up to a day for INRIA. If it is still down
+  after **2026-12-28 01:14 PST**, make only the `cryptoverif` job `continue-on-error: true`
+  (ProVerif, Tamarin stay blocking), commit on next → main, let CI pass, move tag `v0.2.9` to
+  that commit (nothing published, so safe), release, verify, then **restore blocking at once**.
   PR #42 shows merged.
 - **#48 still red** (run 52066769303): `crates/enclave-app/licenses.txt` out of date (run
   `cargo xtask licenses`, commit), and the iOS dry run still fails in sysinfo 0.38 (RTM_IFINFO2,
