@@ -29,8 +29,20 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   On AriPC the built-in obfs4 bridges didn't bootstrap at all from cold in 300 s (meek did,
   40–50 s): worth a look if the Live networks obfs4 step goes red.
 - PR #42 (brand icons) merged into `next` (b01d5b8); it closes when `next` reaches main.
-- PR #47 (Dependabot, 46 updates): non-crypto part on branch `deps/part3`; crypto majors
-  still to do, last, with formal/ctgrind watching.
+- PR #47 closed; its non-crypto part is **PR #48** (`deps/part3` → next). Two real breaks found
+  by its CI and fixed there: rustls 0.23.48+ names 0x11ED itself, so our group's
+  `NamedGroup::Unknown(0x11ED)` never matched the peer's (every Enclave TLS handshake failed,
+  alert 40: TLS interop + all federation e2e) → `NamedGroup::from` (0003cd0); libc 0.2.192
+  breaks sysinfo 0.38 on iOS → libc held at 0.2.191, rustix at 1.1.6 (0a421ae). Merge #48
+  **after** 0.2.9 is tagged, once its CI is green. Then the crypto majors, alone, last.
+- **0.2.9** bumped on next (44f4c21: brand icons, fingerprint → Enclave PIN, bridge switch,
+  bridge status line, Screen lock wording). Release: when next's CI run for 44f4c21 (or a later
+  one) is green, fast-forward main to next, tag `v0.2.9` on main, watch release.yml, then check
+  the GitHub release's assets, Play, TestFlight, GHCR images, AUR.
+- CI's formal jobs fail at install while INRIA's pages are down (504/timeouts, 2026-12-27):
+  c3c2a74 adds `ci/formal/fetch.sh` (retries, opam's content-addressed cache: has ProVerif
+  2.05, not CryptoVerif 2.13) and caches the tarballs. CryptoVerif stays red until INRIA is back
+  (infra, not code; don't hold the release on it).
 
 ## 2026-12-25 (Claude Code, early UTC): 0.2.8 cut, emulator test of PIN, fingerprint and bridges
 - **0.2.8** (8b65bb1 on main): the onion watchdog (stuck service back within about a minute),
