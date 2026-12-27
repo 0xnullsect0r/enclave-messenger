@@ -129,7 +129,7 @@ fn slhdsa_cross_verify() {
 
     // Ours signs, fips205 verifies.
     let sig = root.sign(ctx, msg, &mut r).expect("sign");
-    let pk = f::PublicKey::try_from_bytes(&root.public().0).expect("pk");
+    let pk = f::PublicKey::try_from_bytes(root.public().0).expect("pk");
     let sig_arr: [u8; f::SIG_LEN] = sig.as_slice().try_into().expect("len");
     assert!(pk.verify(msg, &sig_arr, ctx));
     assert!(!pk.verify(b"other", &sig_arr, ctx));
