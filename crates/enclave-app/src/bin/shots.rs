@@ -703,6 +703,15 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_sheet(Sheet::Settings);
         ui.set_settings_scroll(-700.);
         shot("63-message-speed-phone", phone);
+        // The lock section with an Enclave PIN: its buttons fit a phone
+        // (Remove PIN has a row of its own there).
+        ui.set_can_join(true);
+        ui.set_can_lock(true);
+        ui.set_pin_length(6);
+        ui.set_settings_scroll(-2900.);
+        shot("65-settings-pin-phone", phone);
+        ui.set_can_lock(false);
+        ui.set_pin_length(0);
         ui.set_settings_scroll(0.);
         ui.set_sheet(Sheet::None);
         apply(&ui, &data);

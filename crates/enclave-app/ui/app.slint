@@ -2582,7 +2582,7 @@ export component AppWindow inherits Window {
                         IconButton {
                             icon: Icons.settings;
                             label: @tr("Settings");
-                            clicked => { root.open-sheet(Sheet.settings); }
+                            clicked => { root.settings-scroll = 0; root.open-sheet(Sheet.settings); }
                         }
                     }
                     HorizontalLayout {
@@ -2791,7 +2791,7 @@ export component AppWindow inherits Window {
                         kind: 2;
                         HorizontalLayout {
                             alignment: start;
-                            QuietButton { text: @tr("Choose a new username"); clicked => { root.open-sheet(Sheet.settings); } }
+                            QuietButton { text: @tr("Choose a new username"); clicked => { root.settings-scroll = 0; root.open-sheet(Sheet.settings); } }
                         }
                     }
                     if root.update-required > 0: Notice {
@@ -5303,7 +5303,12 @@ export component AppWindow inherits Window {
                     clicked => { root.pin-for-setup = false; root.sheet = Sheet.pin; }
                 }
                 if root.can-lock: QuietButton { text: @tr("Lock now"); outlined: true; clicked => { root.sheet = Sheet.none; root.lock-now(); } }
-                if root.can-lock && !root.file-keys: QuietButton { text: @tr("Remove PIN"); danger: true; clicked => { root.set-passphrase(""); } }
+                if root.wide && root.can-lock && !root.file-keys: QuietButton { text: @tr("Remove PIN"); danger: true; clicked => { root.set-passphrase(""); } }
+            }
+            // On a phone the three buttons reach the screen's edge: Remove PIN gets its own row.
+            if root.can-join && !root.wide && root.can-lock && !root.file-keys: HorizontalLayout {
+                alignment: start;
+                QuietButton { text: @tr("Remove PIN"); danger: true; clicked => { root.set-passphrase(""); } }
             }
             if root.can-lock && root.pin-length > 0 && root.biometric != "" && !root.file-keys: SwitchRow {
                 label: @tr("Unlock with {}", root.biometric);
