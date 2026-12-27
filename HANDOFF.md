@@ -16,6 +16,22 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-27 (Claude Code, early UTC): bridge switch fixed, brand icons, deps part 3, 0.2.9
+- **Built-in ↔ meek switch while running** (Android/iOS, tord in-process) fixed in 0643002:
+  the old tord let go of our claim at once, but its arti kept arti's own flock on
+  `state/state/state.lock` until that runtime's tasks were gone; a client with bridges needs
+  it exclusively and failed in ms ("another instance of Arti has the lock") → "Tor didn't
+  start". tord now waits (≤30 s) for that lock after its claim. **Host repro rig**: build
+  lyrebird's clients as a c-shared lib for the host (`ci/tor/lyrebird.sh archive` with
+  `GOOS=linux`, mode c-shared), then a throwaway example that dlopens it, calls
+  `managed::set_in_process`, registers `enclave-tord` and runs `launch::start` twice on one
+  state dir (`cargo rustc --example … -- --cap-lints allow`, the workspace forbids unsafe).
+  On AriPC the built-in obfs4 bridges didn't bootstrap at all from cold in 300 s (meek did,
+  40–50 s): worth a look if the Live networks obfs4 step goes red.
+- PR #42 (brand icons) merged into `next` (b01d5b8); it closes when `next` reaches main.
+- PR #47 (Dependabot, 46 updates): non-crypto part on branch `deps/part3`; crypto majors
+  still to do, last, with formal/ctgrind watching.
+
 ## 2026-12-25 (Claude Code, early UTC): 0.2.8 cut, emulator test of PIN, fingerprint and bridges
 - **0.2.8** (8b65bb1 on main): the onion watchdog (stuck service back within about a minute),
   the midnight-UTC request key, desktop shortcuts and Up-to-edit, no setup offered over an

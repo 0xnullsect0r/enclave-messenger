@@ -83,6 +83,11 @@
     <color type="primary" scheme_preference="dark">#111412</color>
   </branding>
   <releases>
+    <release version="0.2.9" date="2026-12-27">
+      <description>
+        <p>Enclave has its new icon on every platform. On Android the fingerprint prompt's other way in is your Enclave PIN, not the phone's screen lock. Changing bridges while Enclave runs on a phone connects again instead of asking for a restart, and the "connecting with the new bridge settings" line goes away once Tor is up. Settings names your Enclave PIN under Screen lock.</p>
+      </description>
+    </release>
     <release version="0.2.8" date="2026-12-25">
       <description>
         <p>Your server stays reachable: when Tor's onion service stalls it comes back within a minute instead of minutes. Requests sent just after midnight UTC no longer fail. On a computer, Ctrl+F searches, Alt+Up and Down or Ctrl+Tab move between conversations, Ctrl+N adds someone, Escape closes what is open, and Up edits your last message. Reopening Enclave never offers setup over your account, and Android builds retry when downloads are busy.</p>
