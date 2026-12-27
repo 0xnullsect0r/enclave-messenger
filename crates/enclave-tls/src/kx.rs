@@ -90,8 +90,10 @@ impl SupportedKxGroup for Hybrid {
         })
     }
 
+    // `from`, not `Unknown`: rustls 0.23.48 names 0x11ED itself, and a
+    // group read off the wire then never equalled `Unknown(0x11ED)`.
     fn name(&self) -> NamedGroup {
-        NamedGroup::Unknown(SECP384R1_MLKEM1024_ID)
+        NamedGroup::from(SECP384R1_MLKEM1024_ID)
     }
 
     fn usable_for_version(&self, version: ProtocolVersion) -> bool {
@@ -123,6 +125,6 @@ impl ActiveKeyExchange for Active {
     }
 
     fn group(&self) -> NamedGroup {
-        NamedGroup::Unknown(SECP384R1_MLKEM1024_ID)
+        NamedGroup::from(SECP384R1_MLKEM1024_ID)
     }
 }

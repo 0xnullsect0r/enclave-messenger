@@ -307,6 +307,9 @@ impl Deliverer {
             }
             None => None,
         };
+        // APNs and FCM are the outside world: no post-quantum key exchange
+        // there, which is all rustls 0.23.48 deprecates ring's provider for.
+        #[allow(deprecated)]
         let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
         let mut tls = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()

@@ -14,7 +14,7 @@ fn cert() -> (CertificateDer<'static>, PrivateKeyDer<'static>) {
     let ck = rcgen::generate_simple_self_signed(vec!["front.test".into()]).unwrap();
     (
         ck.cert.der().clone(),
-        PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(ck.key_pair.serialize_der())),
+        PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(ck.signing_key.serialize_der())),
     )
 }
 
@@ -63,7 +63,7 @@ async fn hybrid_handshake_carries_data() {
     let (_, conn) = s.get_ref();
     assert_eq!(
         conn.negotiated_key_exchange_group().map(|g| g.name()),
-        Some(NamedGroup::Unknown(SECP384R1_MLKEM1024_ID))
+        Some(NamedGroup::from(SECP384R1_MLKEM1024_ID))
     );
     assert_eq!(
         conn.negotiated_cipher_suite().map(|c| c.suite()),

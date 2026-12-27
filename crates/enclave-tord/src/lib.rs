@@ -44,6 +44,9 @@ pub const USER: &str = "enclave";
 /// takes rustls's process-wide one, and a build may enable none or two).
 #[cfg(feature = "tor")]
 pub fn install_tls_provider() {
+    // Deprecated in rustls 0.23.48 for having no post-quantum key exchange;
+    // the Tor network's TLS doesn't offer one either.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
