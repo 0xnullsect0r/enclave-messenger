@@ -41,8 +41,13 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   the GitHub release's assets, Play, TestFlight, GHCR images, AUR.
 - **v0.2.9 tagged** 2026-12-27 09:10 UTC on 8e3ca0f (main fast-forwarded; next's CI run
   52066484794 green but CryptoVerif (INRIA down) and the dry run's publish job (cosign download
-  403)). Release run **52086148126**: check it finished, then the GitHub release's assets,
-  Play, TestFlight, GHCR images, AUR. PR #42 shows merged.
+  403)). Release run **52086148126 stopped at its gate** ("CI passed on this commit": a CI run
+  on 8e3ca0f must conclude success). I cancelled main's CI on 8e3ca0f (52086147065) to free
+  runners — wrong, the gate needs it — and CryptoVerif can't pass while INRIA is down. Next:
+  once INRIA answers (`curl -I https://bblanche.gitlabpages.inria.fr/CryptoVerif/cryptoverif2.13.tar.gz`),
+  `gh run rerun 52086147065`, then when green `gh run rerun 52086148126`; then check the
+  GitHub release's assets, Play, TestFlight, GHCR images, AUR. Nothing was published yet.
+  PR #42 shows merged.
 - **#48 still red** (run 52066769303): `crates/enclave-app/licenses.txt` out of date (run
   `cargo xtask licenses`, commit), and the iOS dry run still fails in sysinfo 0.38 (RTM_IFINFO2,
   proc_pidinfo…) even with libc held at 0.2.191: so libc wasn't the cause; find which bump
