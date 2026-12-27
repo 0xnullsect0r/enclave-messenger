@@ -965,6 +965,10 @@ msgstr "[Çódé fór á fríéñd whó hólds párt óf ýóúr réçóvérý·
 msgid "Compare these numbers with {} in person or on a call. If every group matches, tap They match."
 msgstr "[Çómpáré thésé ñúmbérs wíth ··········{} íñ pérsóñ ór óñ á çáll. Íf évérý gróúp mátçhés, táp Théý mátçh.·························]"
 
+#: enclave-app/src/shell.rs
+msgid "Confirm the update in Android's installer."
+msgstr "[Çóñfírm thé úpdáté íñ Áñdróíd's íñstállér.················]"
+
 #: ui/app.slint
 msgid "Connected. Your messages travel through it; the first connection of a session can take a minute."
 msgstr "[Çóññéçtéd. Ýóúr mésságés trávél thróúgh ít; thé fírst çóññéçtíóñ óf á séssíóñ çáñ táké á míñúté.······································]"
@@ -4693,6 +4697,10 @@ msgstr "[Tór ís úp, bút ýóúr sérvér dídñ't áñswér thróúgh thís 
 msgid "Tor is up, but your server didn't answer. This network may be slowing Tor down, or the server may be down for a moment."
 msgstr "[Tór ís úp, bút ýóúr sérvér dídñ't áñswér. Thís ñétwórk máý bé slówíñg Tór dówñ, ór thé sérvér máý bé dówñ fór á móméñt.···············································]"
 
+#: enclave-app/src/updater.rs
+msgid "Tor isn't running, so the update can't be downloaded privately"
+msgstr "[Tór ísñ't rúññíñg, só thé úpdáté çáñ't bé dówñlóádéd prívátélý························]"
+
 #: ui/app.slint
 msgid "Tor only"
 msgstr "[Tór óñlý···]"
@@ -4849,7 +4857,7 @@ msgstr "[Úp tó 8 çámérás çáñ bé óñ át óñçé. Ýóúrs çómés �
 msgid "Update"
 msgstr "[Úpdáté··]"
 
-#: enclave-app/src/shell.rs
+#: enclave-app/src/shell.rs enclave-app/src/updater.rs
 msgid "Update Enclave from the store you installed it from."
 msgstr "[Úpdáté Éñçlávé fróm thé stóré ýóú íñstálléd ít fróm.····················]"
 

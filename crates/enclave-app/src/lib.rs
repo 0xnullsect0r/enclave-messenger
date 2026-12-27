@@ -14,7 +14,7 @@ pub mod i18n;
 pub mod lan;
 pub mod screen;
 pub mod shell;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 pub mod updater;
 pub mod vault;
 pub mod video;

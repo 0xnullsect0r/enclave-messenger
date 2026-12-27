@@ -760,6 +760,17 @@ public class EnclaveActivity extends android.app.NativeActivity {
         return Keys.list(this, prefix);
     }
 
+    /** Whether this copy installs its own updates (ApkUpdate.allowed). */
+    public boolean selfUpdateAllowed() {
+        return ApkUpdate.allowed(this);
+    }
+
+    /** Hand a downloaded, checked update to Android's installer: "" when
+     *  it took it, else why not (ApkUpdate.install). */
+    public String installApk(String path) {
+        return ApkUpdate.install(this, path);
+    }
+
     /** Whether the app lock can ask for a fingerprint, a face or the
      *  screen lock: a secure screen lock is set (and, from Android 11,
      *  the system says it can check one now). */

@@ -963,6 +963,10 @@ msgstr ""
 msgid "Compare these numbers with {} in person or on a call. If every group matches, tap They match."
 msgstr ""
 
+#: enclave-app/src/shell.rs
+msgid "Confirm the update in Android's installer."
+msgstr ""
+
 #: ui/app.slint
 msgid "Connected. Your messages travel through it; the first connection of a session can take a minute."
 msgstr ""
@@ -4691,6 +4695,10 @@ msgstr ""
 msgid "Tor is up, but your server didn't answer. This network may be slowing Tor down, or the server may be down for a moment."
 msgstr ""
 
+#: enclave-app/src/updater.rs
+msgid "Tor isn't running, so the update can't be downloaded privately"
+msgstr ""
+
 #: ui/app.slint
 msgid "Tor only"
 msgstr ""
@@ -4847,7 +4855,7 @@ msgstr ""
 msgid "Update"
 msgstr ""
 
-#: enclave-app/src/shell.rs
+#: enclave-app/src/shell.rs enclave-app/src/updater.rs
 msgid "Update Enclave from the store you installed it from."
 msgstr ""
 

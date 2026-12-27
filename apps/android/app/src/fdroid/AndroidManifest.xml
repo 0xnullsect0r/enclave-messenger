@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The GitHub release APKs install their own updates (ApkUpdate.java):
+     downloaded over Tor, checked against the signed release, confirmed by
+     the person in Android's installer. The Play build has no such right;
+     Google Play updates it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

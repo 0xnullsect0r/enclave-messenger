@@ -118,6 +118,8 @@ enclave-ipc = { path = "../enclave-ipc" }
 enclave-vault = { path = "../enclave-vault" }
 enclave-crash = { path = "../enclave-crash" }
 enclave-update = { path = "../enclave-update" }
+# The updater's SHA-256 look at a download (src/updater.rs).
+sha2 = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 enclave-crypto = { path = "../enclave-crypto" }
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "renderer-software", "accessibility", "raw-window-handle-06"] }
@@ -175,6 +177,16 @@ x11rb = "0.13"
 slint = { version = "1.18", default-features = false, features = ["backend-android-activity-06", "renderer-femtovg"] }
 # The phone's pickers, camera, notifications, clipboard (enclave_platform::phone).
 enclave-platform = { path = "../enclave-platform", features = ["window", "phone", "video"] }
+# The GitHub APK's own updates (src/updater.rs): HTTPS through tord's SOCKS
+# port (hyper-util's SocksV5), checked with enclave-update.
+enclave-tls = { path = "../enclave-tls" }
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "tokio"] }
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "ring", "webpki-roots"] }
+http-body-util = "0.1"
+bytes = "1"
+rustls = { version = "0.23.45", default-features = false, features = ["ring", "std"] }
+webpki-roots = "1"
 
 # iOS: winit with the software renderer (no OpenGL on iOS, and no Skia
 # binaries to download).

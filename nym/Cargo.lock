@@ -3964,6 +3964,7 @@ dependencies = [
  "rfd",
  "rqrr",
  "rustls 0.23.46",
+ "sha2 0.10.9",
  "slint",
  "slint-build",
  "sys-locale",
