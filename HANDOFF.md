@@ -52,19 +52,22 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   (ProVerif, Tamarin stay blocking), commit on next → main, let CI pass, move tag `v0.2.9` to
   that commit (nothing published, so safe), release, verify, then **restore blocking at once**.
   PR #42 shows merged.
-- **#48** fixed again in 8053cb4 (CI pending): licences regenerated; the iOS failure was the
-  **nym/** lock: next resolves libc 0.2.189 there (enclave-mobile for iOS), and sysinfo 0.38.4's
-  Apple code doesn't build against 0.2.190+. Holding it means tokio 1.54 in nym/ (1.55 → mio
-  1.2.5 → libc 0.2.190), so nym/Cargo.lock is next's plus only what the new majors need.
-  Merge when its CI is green (CryptoVerif aside, INRIA). Then rebase `deps/crypto-1`/`-2` onto
-  next (both already sit on 8053cb4, licences regenerated) and let their CI run (cancelled so
-  far to keep runners for the release).
-- Crypto majors pushed as branches, CI cancelled to free runners for the release (re-run
-  them after #48): `deps/crypto-1` (bac1365: libcrux 0.0.13, fiat-crypto 0.3, hqc-kem rc.3,
-  fips205 0.5, libcrux-kmac 0.0.4; ml-kem held at 0.3.7, its keccak needs a cpufeatures build
-  script deny.toml forbids) and `deps/crypto-2` on top (c99a1b1: sha2 0.11, hmac/pbkdf2 0.13,
-  curve25519-dalek 5, ed25519-dalek 3; enclave-tokens keeps sha2/blake2 0.10 until p384
-  moves). Local checks passed; ctgrind only in CI (local valgrind lacks glibc debug info).
+- **#48 merged** into next (883c759) after an iOS smoke-test flake was re-run green. Its iOS
+  failure had been the **nym/** lock (libc 0.2.189 there; sysinfo 0.38.4's Apple code doesn't
+  build on 0.2.190+, so nym/ keeps tokio 1.54).
+- **RUSTSEC-2026-0724** (zbus 5, published 2026-12-27, fix only in zbus 6.9) failed cargo-deny
+  everywhere: ignored with its reason in deny.toml and nym/deny.toml (next ed00dc0, main
+  a4e24be), our zbus 6 at 6.9. Drop the ignore when accesskit_unix/oo7/ashpd move to zbus 6.
+- **0.2.9 release commit is now main a4e24be** (v0.2.9 = 8e3ca0f plus that deny ignore). Its CI
+  (52114438106) is green except CryptoVerif (the macOS job flaked on
+  `a_closed_input_is_told_without_reading_it` and passed on re-run). **Move the tag**
+  (`git tag -f -a v0.2.9 a4e24be`, `git push -f origin v0.2.9`: nothing was published) once a
+  CI run on the tagged commit concludes success: either INRIA is back (re-run that run's
+  failed jobs), or after 2026-12-28 01:14 PST the CryptoVerif job goes non-blocking (Ari's
+  decision, below) on main, CI runs, and the tag goes to that commit. Then the release run.
+- **Crypto majors: PR #49** (deps/crypto-2 on next: post-quantum crates, then digest 0.11 and
+  dalek). CI 52133747863 all green but CryptoVerif (INRIA) and hax (experimental: libcrux-ml-kem
+  0.0.13 no longer extracts). Merge after 0.2.9 ships.
 - CI's formal jobs fail at install while INRIA's pages are down (504/timeouts, 2026-12-27):
   c3c2a74 adds `ci/formal/fetch.sh` (retries, opam's content-addressed cache: has ProVerif
   2.05, not CryptoVerif 2.13) and caches the tarballs. CryptoVerif stays red until INRIA is back
