@@ -58,6 +58,9 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
 - **RUSTSEC-2026-0724** (zbus 5, published 2026-12-27, fix only in zbus 6.9) failed cargo-deny
   everywhere: ignored with its reason in deny.toml and nym/deny.toml (next ed00dc0, main
   a4e24be), our zbus 6 at 6.9. Drop the ignore when accesskit_unix/oo7/ashpd move to zbus 6.
+- **v0.2.9 tagged on ff89f70** (2026-12-28 03:49 UTC, its CI 52197544711 green); Release run
+  52219605469 building. CryptoVerif blocking again (main 9dfc287, merged into next). After the
+  run: check assets, Play, TestFlight, GHCR; post the APK URL.
 - **0.2.9 released without waiting on CryptoVerif** (Ari, 2026-12-28): main ff89f70 = 2a90950 +
   `continue-on-error` on the cryptoverif job (for 0.2.9 only). When its CI (52197544711) is
   green: tag v0.2.9 there (force; nothing published), watch release.yml, then **remove the
