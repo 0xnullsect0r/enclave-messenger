@@ -253,8 +253,9 @@ jobs:
           mkdir -p ~/.config/nix
           echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
       - name: Extract the Ed448 signer and the X448 ladder to F*
-        # hax 0.4.2 (cargo-hax-v0.4.2), pinned by commit.
-        run: HAX="nix run github:cryspen/hax/5ccf89dd2e996c9f88f2267eaa2a64739c4ca41a --" formal/hax/extract.sh
+        # hax 0.5.1 (cargo-hax-v0.5.1), pinned by commit: libcrux 0.0.13 no longer
+        # extracted under 0.4.2 (zeroize on its BitVec model).
+        run: HAX="nix run github:cryspen/hax/c11a456ec29ac39154cd5e98bc5a9dab26496b39 --" formal/hax/extract.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
