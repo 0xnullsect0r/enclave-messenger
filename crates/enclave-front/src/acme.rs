@@ -247,12 +247,19 @@ pub async fn ensure(
     if let (Ok(chain), Ok(key)) = (
         std::fs::read_to_string(&cert_path),
         std::fs::read_to_string(&key_path),
-    ) && days_left(&chain, now).is_some_and(|d| d > RENEW_DAYS)
-    {
-        if !certs.ready() {
+    ) {
+        let left = days_left(&chain, now);
+        // Still valid: served while it is renewed. Before, a certificate
+        // inside the renewal window was installed only if the renewal
+        // succeeded, so after a restart with renewals failing the front
+        // had no certificate at all and refused every handshake (alert
+        // access_denied) for the weeks the old one was still good.
+        if left.is_some_and(|d| d > 0) && !certs.ready() {
             certs.set_pem(&chain, &key)?;
         }
-        return Ok(());
+        if left.is_some_and(|d| d > RENEW_DAYS) {
+            return Ok(());
+        }
     }
     let (chain, key) = obtain(cfg, challenges).await?;
     certs.set_pem(&chain, &key)?;
@@ -270,6 +277,39 @@ mod tests {
         let mut p = rcgen::CertificateParams::new(vec!["a.test".into()]).unwrap();
         p.not_after = rcgen::date_time_ymd(y, m, d);
         p.self_signed(&key).unwrap().pem()
+    }
+
+    /// A certificate inside the renewal window but still valid is served
+    /// even while the renewal fails (the CA unreachable here): a restart
+    /// must not leave the front without a certificate.
+    #[tokio::test]
+    async fn a_valid_certificate_is_served_while_its_renewal_fails() {
+        let dir = std::env::temp_dir().join(format!("enclave-acme-keep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let key = rcgen::KeyPair::generate().unwrap();
+        let mut p = rcgen::CertificateParams::new(vec!["a.test".into()]).unwrap();
+        p.not_after = rcgen::date_time_ymd(2030, 3, 1);
+        std::fs::write(dir.join("cert.pem"), p.self_signed(&key).unwrap().pem()).unwrap();
+        std::fs::write(dir.join("key.pem"), key.serialize_pem()).unwrap();
+        let cfg = AcmeConfig {
+            domain: "a.test".into(),
+            email: None,
+            directory: "https://127.0.0.1:9/directory".into(),
+            ca_root: None,
+            data_dir: dir.clone(),
+        };
+        let challenges = crate::Challenges::default();
+        // 10 days before 2030-03-01: inside RENEW_DAYS, still valid.
+        let certs = crate::CertStore::default();
+        let r = ensure(&cfg, &challenges, &certs, 1_898_553_600 - 10 * 86_400).await;
+        assert!(r.is_err(), "the CA can't be reached");
+        assert!(certs.ready(), "the old certificate is served meanwhile");
+        // Expired: not served.
+        let certs = crate::CertStore::default();
+        let _ = ensure(&cfg, &challenges, &certs, 1_898_553_600 + 86_400).await;
+        assert!(!certs.ready());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
