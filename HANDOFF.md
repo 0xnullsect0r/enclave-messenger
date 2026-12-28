@@ -58,6 +58,17 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
 - **RUSTSEC-2026-0724** (zbus 5, published 2026-12-27, fix only in zbus 6.9) failed cargo-deny
   everywhere: ignored with its reason in deny.toml and nym/deny.toml (next ed00dc0, main
   a4e24be), our zbus 6 at 6.9. Drop the ignore when accesskit_unix/oo7/ashpd move to zbus 6.
+- **0.2.9 released without waiting on CryptoVerif** (Ari, 2026-12-28): main ff89f70 = 2a90950 +
+  `continue-on-error` on the cryptoverif job (for 0.2.9 only). When its CI (52197544711) is
+  green: tag v0.2.9 there (force; nothing published), watch release.yml, then **remove the
+  continue-on-error** on main and merge main into next.
+- **"Junk accounts" purge: nothing deleted.** Backup `/root/enclave-backups/pre-purge-*` (server
+  + kt snapshot of 00:01 UTC; copy AriPC `~/enclave-purge`). The server holds 24 manifests,
+  3 usernames (aricummings, nullsector, robin7731), 2 tombstones; the ~500 is the KT log (447
+  values), append-only by design. enclave-admin has no account removal (only the owner's
+  tombstone deletes an account). Read-only counter: /tmp/redbcount (throwaway).
+- TestFlight: Andrew also has 0.1.4 (10499, approved Oct) and 0.1.7 (10799, rejected) assigned
+  individually from an earlier session; that's what he sees until 20899 passes review.
 - **TestFlight (2026-12-28 00:25 UTC)**: newest build 0.2.8 (20899), processed. New external
   group "External testers" (9ac228c2…) with that build and andrew@hauchmahler.com; build
   submitted for Beta App Review (WAITING_FOR_REVIEW); invitation sent via the API. Beta
