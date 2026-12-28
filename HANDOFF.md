@@ -58,6 +58,12 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
 - **RUSTSEC-2026-0724** (zbus 5, published 2026-12-27, fix only in zbus 6.9) failed cargo-deny
   everywhere: ignored with its reason in deny.toml and nym/deny.toml (next ed00dc0, main
   a4e24be), our zbus 6 at 6.9. Drop the ignore when accesskit_unix/oo7/ashpd move to zbus 6.
+- **TestFlight (2026-12-28 00:25 UTC)**: newest build 0.2.8 (20899), processed. New external
+  group "External testers" (9ac228c2…) with that build and andrew@hauchmahler.com; build
+  submitted for Beta App Review (WAITING_FOR_REVIEW); invitation sent via the API. Beta
+  description and privacy URL set. ASC API works with the team key in
+  `~/.appstoreconnect/private_keys/AuthKey_R9477ZYG6X.p8` (issuer in Pass "App Store Connect
+  API key - INIS Online CI"); the web login needs Apple 2FA.
 - **2026-12-28 00:15 UTC, production front fixed**: it refused every TLS handshake (alert 49
   access_denied) because a cert with 25 days left (< RENEW_DAYS 30) was only loaded after a
   successful renewal, and renewals failed (NPM sent port 80 to 10.83.6.28; Ari fixed it to .32).
