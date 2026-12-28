@@ -219,6 +219,10 @@ jobs:
   cryptoverif:
     name: formal proofs (CryptoVerif)
     runs-on: ubuntu-24.04
+    # TEMPORARY, for the 0.2.9 release only (Ari's decision, 2026-12-27):
+    # INRIA's download site has been down since 2026-12-27 and the tool
+    # can't be installed. Remove this line right after 0.2.9 is out.
+    continue-on-error: true
     # Computational proofs of EnclaveSeal (IND-CPA if either cipher is
     # secure, INT-CTXT) and EnclaveCombine (secret if any one input is).
     steps:
