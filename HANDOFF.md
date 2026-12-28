@@ -66,7 +66,12 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   Done after: the stack's onion/push-onion override dropped (backup
   `/root/enclave-backups/compose.override.yml-pre-drop-onion-*`); both run the release image,
   Running and reachable at the same addresses. The review service keeps its override.
-  Next: re-run PR #49's mixnet e2e (flake) and merge it.
+  **PR #49 merged** into next (6b9e6f7): crypto majors (libcrux 0.0.13, sha2 0.11, dalek 5/3 …);
+  its CI green but CryptoVerif (INRIA down) and hax (experimental: libcrux-ml-kem 0.0.13
+  doesn't build under hax 0.4.2 or 0.5.1, `zeroize` on hax's BitVec model; report upstream or
+  exclude libcrux from the extraction). The mixnet e2e flake passed on re-run.
+  Left of #47: redb 5 (migration test), zbus 6/ashpd 0.14, jni 0.22, windows 0.101, wasmi 2,
+  sonora 0.3, xcap 0.10, ml-kem 0.3.8 (cpufeatures build script), enclave-tokens' sha2/blake2.
 - (was) **v0.2.9 tagged on ff89f70** (2026-12-28 03:49 UTC, its CI 52197544711 green); Release run
   52219605469 building. CryptoVerif blocking again (main 9dfc287, merged into next). After the
   run: check assets, Play, TestFlight, GHCR; post the APK URL.
