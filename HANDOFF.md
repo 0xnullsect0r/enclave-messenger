@@ -58,7 +58,21 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
 - **RUSTSEC-2026-0724** (zbus 5, published 2026-12-27, fix only in zbus 6.9) failed cargo-deny
   everywhere: ignored with its reason in deny.toml and nym/deny.toml (next ed00dc0, main
   a4e24be), our zbus 6 at 6.9. Drop the ignore when accesskit_unix/oo7/ashpd move to zbus 6.
-- **0.2.9 release commit is now main f791439** (v0.2.9 = 8e3ca0f + the zbus deny ignore a4e24be
+- **2026-12-28 00:15 UTC, production front fixed**: it refused every TLS handshake (alert 49
+  access_denied) because a cert with 25 days left (< RENEW_DAYS 30) was only loaded after a
+  successful renewal, and renewals failed (NPM sent port 80 to 10.83.6.28; Ari fixed it to .32).
+  The renewal then succeeded (new cert notAfter 2027-03-27). Code fix 6ac53c5 (served while
+  renewing). Plain curl fails by design (only SecP384r1MLKEM1024): test with
+  `curl --curves SecP384r1MLKEM1024 https://enclave.nullsect0r.dev/healthz`.
+- **No release has enclave-update.bin** (front logs 404): update-channel.yml stops until two
+  maintainers sign `enclave-targets` offline (`enclave-admin release sign`, Ari's keys). Until
+  then neither the desktop updater nor the new Android self-updater can install anything.
+- **Android self-update** (911392e on next, fce2862 on main): GitHub/fdroid APK only, download
+  via tord SOCKS, enclave_update check + same-signer check, PackageInstaller confirmation.
+  Not yet run on a device.
+- **0.2.9 release commit is now main 2a90950** (adds the updater, the front fix, notes, on top of
+  f791439; the tag goes there, not to f791439).
+- (older) **0.2.9 release commit was main f791439** (v0.2.9 = 8e3ca0f + the zbus deny ignore a4e24be
   + field-offset 0.3.8, since 0.3.6/0.3.7 were yanked 2026-12-27 and fail cargo-deny). Its CI
   run is 52179227613 (a4e24be's 52114438106 had been green except CryptoVerif; the macOS job
   flakes on `a_closed_input_is_told_without_reading_it`, re-run it). **Move the tag**
