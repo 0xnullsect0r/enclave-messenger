@@ -63,8 +63,10 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   (processed; also added to External testers and submitted for Beta App Review), signed service
   images ok (the stack's updater takes them within the hour; the front fix 6ac53c5 lands then).
   APK: https://github.com/0xnullsect0r/enclave-messenger/releases/download/v0.2.9/Enclave-0.2.9-android.apk
-  Next: re-run PR #49's mixnet e2e (flake) and merge it; drop the stack's onion override
-  (`enclave-server:onion-8b35114`) now that a release has the watchdog fix.
+  Done after: the stack's onion/push-onion override dropped (backup
+  `/root/enclave-backups/compose.override.yml-pre-drop-onion-*`); both run the release image,
+  Running and reachable at the same addresses. The review service keeps its override.
+  Next: re-run PR #49's mixnet e2e (flake) and merge it.
 - (was) **v0.2.9 tagged on ff89f70** (2026-12-28 03:49 UTC, its CI 52197544711 green); Release run
   52219605469 building. CryptoVerif blocking again (main 9dfc287, merged into next). After the
   run: check assets, Play, TestFlight, GHCR; post the APK URL.
