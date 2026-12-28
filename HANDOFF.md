@@ -58,7 +58,14 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
 - **RUSTSEC-2026-0724** (zbus 5, published 2026-12-27, fix only in zbus 6.9) failed cargo-deny
   everywhere: ignored with its reason in deny.toml and nym/deny.toml (next ed00dc0, main
   a4e24be), our zbus 6 at 6.9. Drop the ignore when accesskit_unix/oo7/ashpd move to zbus 6.
-- **v0.2.9 tagged on ff89f70** (2026-12-28 03:49 UTC, its CI 52197544711 green); Release run
+- **v0.2.9 RELEASED** (2026-12-28 ~05:30 UTC, run 52219605469): GitHub release with 34 assets
+  (APK sha256 6047d7bc… matches SHA256SUMS), Play upload ok, TestFlight 0.2.9 build 20999
+  (processed; also added to External testers and submitted for Beta App Review), signed service
+  images ok (the stack's updater takes them within the hour; the front fix 6ac53c5 lands then).
+  APK: https://github.com/0xnullsect0r/enclave-messenger/releases/download/v0.2.9/Enclave-0.2.9-android.apk
+  Next: re-run PR #49's mixnet e2e (flake) and merge it; drop the stack's onion override
+  (`enclave-server:onion-8b35114`) now that a release has the watchdog fix.
+- (was) **v0.2.9 tagged on ff89f70** (2026-12-28 03:49 UTC, its CI 52197544711 green); Release run
   52219605469 building. CryptoVerif blocking again (main 9dfc287, merged into next). After the
   run: check assets, Play, TestFlight, GHCR; post the APK URL.
 - **0.2.9 released without waiting on CryptoVerif** (Ari, 2026-12-28): main ff89f70 = 2a90950 +
