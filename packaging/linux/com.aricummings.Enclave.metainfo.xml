@@ -85,7 +85,7 @@
   <releases>
     <release version="0.2.9" date="2026-12-27">
       <description>
-        <p>Enclave has its new icon on every platform. On Android the fingerprint prompt's other way in is your Enclave PIN, not the phone's screen lock. Changing bridges while Enclave runs on a phone connects again instead of asking for a restart, and the "connecting with the new bridge settings" line goes away once Tor is up. Settings names your Enclave PIN under Screen lock.</p>
+        <p>Enclave has its new icon on every platform. On Android the fingerprint prompt's other way in is your Enclave PIN, not the phone's screen lock. Changing bridges while Enclave runs on a phone connects again instead of asking for a restart, and the "connecting with the new bridge settings" line goes away once Tor is up. Settings names your Enclave PIN under Screen lock. The Android APK from GitHub can now update itself: it downloads the new version through Tor, checks it against the signed release and Enclave's signing key, and Android asks you before installing. A server whose certificate is due for renewal keeps answering while it renews.</p>
       </description>
     </release>
     <release version="0.2.8" date="2026-12-25">
