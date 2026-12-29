@@ -33,8 +33,10 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   `:net` helper process (pid of `com.aricummings.enclave:net`; count threads with
   `for t in /proc/$P/task/*; do cat $t/comm; done`); netd waited forever for its reply writer,
   which ends only when every `tx` clone is gone (UDP sockets, requests in flight). Capped at 1 s:
-  after that, built-in ↔ meek switches connected in ~12 s; the **first** switch after app start
-  still waited 152 s (unexplained; netd threads stay 2 = in use + the standby spare). netd/tord
+  after that, built-in ↔ meek switches connected in ~12 s, including the first after a fresh
+  start (re-tested: 4 switches, each ~12 s). One earlier run's first switch, right after
+  installing over the old APK, waited 152 s (not reproduced). netd threads stay 2 (in use +
+  the standby spare). netd/tord
   log to logcat tag `enclave` (W), but only on errors. Next: log from tord in-process (its eprintln doesn't reach
   logcat: route `RustStdoutStderr` or log via the vault), timestamp when netd's main_with
   returns and when tord's `gone()` fires. Cold start with meek: once failed after 300 s
