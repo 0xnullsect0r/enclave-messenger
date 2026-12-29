@@ -16,6 +16,24 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-29 (Claude Code): emulator test of next (0.2.9 + fixes) on AVD enclave-pin
+- Built with `~/enclave-emu-aripc/build-x86.sh` (2–9 min), installed over 0.2.8 (same dev key).
+  Screen lock 1357; fingerprint `adb emu finger touch 1`. The fingerprint prompt's button now
+  reads **"Use Enclave PIN"** (27aa711 works); finger → home screen.
+- Settings opened at the top; Connection jump button fine.
+- **Bridge switching still not right on Android** (the arti-lock fix 0643002 removed the
+  instant "Tor didn't start", but): meek → Built-in and Built-in → meek both sat on **"Another
+  copy of Enclave is using Tor on this profile"** for 190 s and 390 s+ (once never cleared). The
+  vault logs "old netd let go in 0 ms", but the old tord thread keeps our claim
+  (`enclave-tord.lock`) far longer: it doesn't see its stdin close, or netd's thread/runtime
+  doesn't end (tasks holding the carrier `Arc`, `transport.flush(EXIT_FLUSH)`, a blocking task).
+  Tried: `carrier::Client::close()` (shut tord's stdin explicitly) at netd's end and in the
+  background tord keeper: **no change**, so the old netd probably never reaches its end, or tord
+  isn't reading stdin. Reverted. Next: log from tord in-process (its eprintln doesn't reach
+  logcat: route `RustStdoutStderr` or log via the vault), timestamp when netd's main_with
+  returns and when tord's `gone()` fires. Cold start with meek: once failed after 300 s
+  ("Couldn't connect from this network"), once connected; built-in connected in ~50 s.
+
 ## 2026-12-27 (Claude Code, early UTC): bridge switch fixed, brand icons, deps part 3, 0.2.9
 - **Built-in ↔ meek switch while running** (Android/iOS, tord in-process) fixed in 0643002:
   the old tord let go of our claim at once, but its arti kept arti's own flock on
