@@ -40,6 +40,9 @@ use std::sync::Arc;
 /// How long netd waits on exit for what was sent to leave.
 const EXIT_FLUSH: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// How long an ending netd waits for its last replies to be written.
+const WRITER_DRAIN: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// The routes named on the command line: TCP, Nym, onion and front.
 type ServerRoutes = (
     HashMap<ServerId, std::net::SocketAddr>,
@@ -1131,7 +1134,14 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
             eprintln!("enclave-netd: exiting with sends not yet acknowledged");
         }
         drop(tx);
-        let _ = writer.await;
+        // The replies still queued go out; but not waiting for every sender
+        // to go: a call's UDP sockets and requests still in flight hold
+        // clones of `tx`, and waiting for them kept this netd (and its tord,
+        // with Tor's state directory) alive for minutes after the vault had
+        // let it go. Where netd is a thread of the app's helper process, the
+        // next netd's tord then waited ("another copy of Enclave is using
+        // Tor") after every bridge change.
+        let _ = tokio::time::timeout(WRITER_DRAIN, writer).await;
     });
     ExitCode::SUCCESS
 }
