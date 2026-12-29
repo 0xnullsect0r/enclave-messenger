@@ -29,7 +29,13 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   doesn't end (tasks holding the carrier `Arc`, `transport.flush(EXIT_FLUSH)`, a blocking task).
   Tried: `carrier::Client::close()` (shut tord's stdin explicitly) at netd's end and in the
   background tord keeper: **no change**, so the old netd probably never reaches its end, or tord
-  isn't reading stdin. Reverted. Next: log from tord in-process (its eprintln doesn't reach
+  isn't reading stdin. Reverted. **Found (2026-12-29):** netd and tord are threads of the
+  `:net` helper process (pid of `com.aricummings.enclave:net`; count threads with
+  `for t in /proc/$P/task/*; do cat $t/comm; done`); netd waited forever for its reply writer,
+  which ends only when every `tx` clone is gone (UDP sockets, requests in flight). Capped at 1 s:
+  after that, built-in ↔ meek switches connected in ~12 s; the **first** switch after app start
+  still waited 152 s (unexplained; netd threads stay 2 = in use + the standby spare). netd/tord
+  log to logcat tag `enclave` (W), but only on errors. Next: log from tord in-process (its eprintln doesn't reach
   logcat: route `RustStdoutStderr` or log via the vault), timestamp when netd's main_with
   returns and when tord's `gone()` fires. Cold start with meek: once failed after 300 s
   ("Couldn't connect from this network"), once connected; built-in connected in ~50 s.
