@@ -16,7 +16,11 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
-## 2026-12-30: 0.2.10 tagged
+## 2026-12-30: 0.2.10 released
+- Release run 52761911232 green: GitHub release (34 assets; APK sha256 3568a1d7… matches
+  SHA256SUMS), Play upload, signed images (the stack runs them: images of 13:50 UTC, all
+  healthy, `/healthz` ok), TestFlight build **21099** (VALID; internal testers have it; added to
+  External testers and submitted for Beta App Review, waiting).
 - **v0.2.10** tagged on 48ce4e9 (main fast-forwarded): netd's writer drain (bridge switch),
   zbus 5.19.2/6.11 + zvariant 5.15.2 (RUSTSEC-2026-0740/-0741; the -0724 ignore removed),
   crypto majors (#49), Settings phone fixes. CI 52696079072 green after re-runs: Windows
