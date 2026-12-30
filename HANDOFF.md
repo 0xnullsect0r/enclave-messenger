@@ -16,6 +16,18 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-30: 0.2.10 tagged
+- **v0.2.10** tagged on 48ce4e9 (main fast-forwarded): netd's writer drain (bridge switch),
+  zbus 5.19.2/6.11 + zvariant 5.15.2 (RUSTSEC-2026-0740/-0741; the -0724 ignore removed),
+  crypto majors (#49), Settings phone fixes. CI 52696079072 green after re-runs: Windows
+  `a_group_call_through_an_sfu_relay` flaked once ("Ben saw 1 of Ada's pictures"), and a
+  second Windows attempt hung in `cargo test --release` for ~3 h (cancelled; the third passed).
+- hax extraction is `continue-on-error` (experimental, never blocks): libcrux-ml-kem 0.0.13
+  doesn't build under hax 0.4.2 or 0.5.1.
+- Live networks 52735354181 (2026-12-30) failed only in "The same route over a system Tor
+  (C-tor, --tor-socks)": `socks: connect failed (4)` to the onion; same commit green the two
+  nights before and green on re-run: a Tor-network flake.
+
 ## 2026-12-29 (evening): Andrew's TestFlight access, redone
 - Andrew's Apple ID is **andrew@artistechendeavors.com** (ASC Account Holder; beta tester
   16c7afe1… in Enclave's internal "Testers" group, which has every build). Internal invite
