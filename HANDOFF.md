@@ -16,6 +16,16 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   signed release within the hour; stop it first when deploying by hand:
   `docker compose stop updater`). Rollback notes: `/root/enclave-backups/`.
 
+## 2026-12-29 (evening): Andrew's TestFlight access, redone
+- Andrew's Apple ID is **andrew@artistechendeavors.com** (ASC Account Holder; beta tester
+  16c7afe1… in Enclave's internal "Testers" group, which has every build). Internal invite
+  resent via API (betaTesterInvitations 201). The andrew@hauchmahler.com user invitation
+  (a253b27f…, Marketing) can't be deleted with the App Manager key (403): withdraw it in
+  App Store Connect → Users if it's not his mailbox.
+- External testers group: public link enabled, limit 3: https://testflight.apple.com/join/Qyb8V4xk
+  (0.2.9 build 20999 is BETA_APPROVED there). Guests have no access to this agent, so
+  ping_guest fails ("no guest has this agent"): messages to Andrew go via Ari.
+
 ## 2026-12-29 (Claude Code): emulator test of next (0.2.9 + fixes) on AVD enclave-pin
 - Built with `~/enclave-emu-aripc/build-x86.sh` (2–9 min), installed over 0.2.8 (same dev key).
   Screen lock 1357; fingerprint `adb emu finger touch 1`. The fingerprint prompt's button now
