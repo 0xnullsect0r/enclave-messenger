@@ -33,7 +33,7 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   nights before and green on re-run: a Tor-network flake. **Again on 48ce4e9** (run
   52761912592, push): same step, same error, green on re-run (job 163470876293). Two in a day
   on the C-tor step only (arti's steps pass): C-tor's first onion connects after bootstrap fail
-  for longer than carrier-bench waits. If it keeps flaking, give that step one retry.
+  for longer than carrier-bench waits. That step now retries once after 60 s (7c144ea; Live networks 52814019485 green).
 - Andrew (andrew@artistechendeavors.com, internal tester): no install recorded yet
   (2026-12-30 18:30 UTC); a 2-hourly check records it.
 
