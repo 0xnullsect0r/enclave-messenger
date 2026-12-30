@@ -30,7 +30,12 @@ and the working tree. ZCode ran on GLM; from here on work happens in Claude Code
   doesn't build under hax 0.4.2 or 0.5.1.
 - Live networks 52735354181 (2026-12-30) failed only in "The same route over a system Tor
   (C-tor, --tor-socks)": `socks: connect failed (4)` to the onion; same commit green the two
-  nights before and green on re-run: a Tor-network flake.
+  nights before and green on re-run: a Tor-network flake. **Again on 48ce4e9** (run
+  52761912592, push): same step, same error, green on re-run (job 163470876293). Two in a day
+  on the C-tor step only (arti's steps pass): C-tor's first onion connects after bootstrap fail
+  for longer than carrier-bench waits. If it keeps flaking, give that step one retry.
+- Andrew (andrew@artistechendeavors.com, internal tester): no install recorded yet
+  (2026-12-30 18:30 UTC); a 2-hourly check records it.
 
 ## 2026-12-29 (evening): Andrew's TestFlight access, redone
 - Andrew's Apple ID is **andrew@artistechendeavors.com** (ASC Account Holder; beta tester
