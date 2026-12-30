@@ -14,9 +14,6 @@ yanked = "deny"
 # both via Slint) are tracked upstream rather than blocking CI.
 unmaintained = "workspace"
 ignore = [
-    # zbus 5 (RUSTSEC-2026-0724, fixed only in 6.9): see the root deny.toml.
-    # Here through the app crates' Linux desktop dependencies.
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5 only via accesskit_unix/oo7/ashpd (no 5.x fix); local session-bus denial of D-Bus at worst" },
     # chrono is flagged unmaintained, with no fixed release. It stays in the
     # build through Slint (i-slint-core) whatever Enclave's own crates use.
     # Drop this when Slint moves off it.

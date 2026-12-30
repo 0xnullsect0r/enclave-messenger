@@ -482,10 +482,15 @@ mod tests {
         w.write_all(b"x").unwrap();
         assert!(!super::hung_up(&r));
         drop(w);
+        // macOS doesn't always raise POLLHUP on a pipe while unread data
+        // is still in it (CI's macOS runners fail this now and then): there
+        // the hang-up is told once the data is read.
+        #[cfg(not(target_os = "macos"))]
         assert!(super::hung_up(&r));
         let mut b = Vec::new();
         (&r).read_to_end(&mut b).unwrap();
         assert_eq!(b, b"x");
+        assert!(super::hung_up(&r));
 
         let (mut ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
         assert!(!super::hung_up(&theirs));
