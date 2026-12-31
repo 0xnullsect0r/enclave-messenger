@@ -119,7 +119,7 @@ enclave-vault = { path = "../enclave-vault" }
 enclave-crash = { path = "../enclave-crash" }
 enclave-update = { path = "../enclave-update" }
 # The updater's SHA-256 look at a download (src/updater.rs).
-sha2 = "0.10"
+sha2 = "0.11"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 enclave-crypto = { path = "../enclave-crypto" }
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "renderer-software", "accessibility", "raw-window-handle-06"] }
@@ -161,13 +161,13 @@ image = { version = "0.25", default-features = false, features = ["jpeg"] }
 
 # Sharing the screen in a call: Windows Graphics Capture, and macOS.
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-xcap = { version = "0.9.8", features = ["wgc"] }
+xcap = { version = "0.11.0", features = ["wgc"] }
 
 # Sharing the screen on Linux: the desktop portal's screen cast (PipeWire)
 # on Wayland and in a Flatpak, the root window on X11.
 [target.'cfg(target_os = "linux")'.dependencies]
 # (async-io, as rfd builds it; a thread blocks on its futures.)
-ashpd = { version = "0.13", default-features = false, features = ["async-io", "screencast"] }
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "screencast"] }
 futures-lite = "2"
 pipewire = "0.10"
 x11rb = "0.14"

@@ -90,7 +90,7 @@ objc2-push-kit = { version = "0.3", optional = true, default-features = false, f
 
 # Android: JNI to the app's activity (apps/android, EnclaveActivity).
 [target.'cfg(target_os = "android")'.dependencies]
-jni = { version = "0.21", optional = true }
+jni = { version = "0.22", optional = true }
 ndk-context = { version = "0.1", optional = true }
 
 # Linux and the BSDs: the Secret Service (or, in a Flatpak, the secret
@@ -99,12 +99,12 @@ ndk-context = { version = "0.1", optional = true }
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
 libloading = { version = "0.9", optional = true }
 oo7 = { version = "0.6", optional = true, default-features = false, features = ["async-std", "native_crypto"] }
-zbus = { version = "5", optional = true }
+zbus = { version = "6", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-future = { version = "0.3", optional = true }
-windows = { version = "0.62", optional = true, features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT", "Foundation", "Win32_Media_MediaFoundation", "Win32_System_Com"] }
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Isolation", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_Pipes", "Win32_System_Threading", "Win32_System_Memory", "Win32_System_SystemInformation", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-future = { version = "0.101", optional = true }
+windows = { version = "0.101", optional = true, features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT", "Foundation", "Win32_Media_MediaFoundation", "Win32_System_Com"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Isolation", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_Pipes", "Win32_System_Threading", "Win32_System_Memory", "Win32_System_SystemInformation", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

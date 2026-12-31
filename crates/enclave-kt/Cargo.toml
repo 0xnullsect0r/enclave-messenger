@@ -30,7 +30,7 @@ async-trait = "0.1"
 thiserror = "2"
 protobuf = "3"
 tokio = { version = "1", features = ["rt-multi-thread"] }
-redb = "4.3.0"
+redb = "5.0.1"
 
 [dev-dependencies]
 # akd's storage-layer test suite, run against `KtStore`.
